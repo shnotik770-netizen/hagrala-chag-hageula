@@ -9,6 +9,7 @@
   var participants = [], knownWinners = null;
   var sawSpin = {};          // giftId → המסך הזה ראה את הערבוב (כדי להציג האטה דרמטית)
   var revealing = false;
+  var hideWin = null;        // מתנה שמגרילים/חושפים עכשיו — הזוכה שלה לא מוצג ברשימה עד סוף החשיפה
 
   /* ---------------- התאמת הבמה למסך ---------------- */
   function fit() {
@@ -74,7 +75,7 @@
     $('w-gifts').innerHTML = plan.map(function (g, i) {
       return '<li><i>' + (i + 1) + '</i><div>' + esc(g.name) + (g.details ? '<small>' + esc(g.details) + '</small>' : '') + '</div></li>';
     }).join('');
-    var won = gifts.filter(function (g) { return g.winnerName; }).sort(function (a, b) { return b.wonAt - a.wonAt; }).slice(0, 7);
+    var won = gifts.filter(function (g) { return g.winnerName && g.id !== hideWin; }).sort(function (a, b) { return b.wonAt - a.wonAt; }).slice(0, 7);
     $('w-winners').innerHTML = won.map(function (g) {
       return '<li><b>' + esc(g.winnerName) + '</b><span>' + esc(g.name) + (g.extra ? ' • ' + esc(g.extra) : '') + '</span></li>';
     }).join('');
@@ -84,18 +85,20 @@
   function renderPanel() {
     var fresh = [];
     var winnersNow = {};
-    gifts.forEach(function (g) { if (g.winnerName) winnersNow[g.id] = g.winnerName + '|' + g.winnerNum; });
+    function won(g) { return g.winnerName && g.id !== hideWin; }
+    gifts.forEach(function (g) { if (won(g)) winnersNow[g.id] = g.winnerName + '|' + g.winnerNum; });
     if (knownWinners) Object.keys(winnersNow).forEach(function (id) { if (knownWinners[id] !== winnersNow[id]) fresh.push(id); });
     knownWinners = winnersNow;
 
     $('panel').innerHTML = HG.groups(gifts).map(function (grp) {
       return '<div class="pgroup">' + (grp.extra ? '<h3><em>הגרלה נוספת</em>' + esc(grp.title) + '</h3>' : '<h3>ההגרלה הגדולה</h3>') +
         grp.items.map(function (g, i) {
-          var cls = 'pitem' + (g.winnerName ? ' won' : '') + (st.giftId === g.id && st.mode !== 'board' ? ' cur' : '') + (fresh.indexOf(g.id) > -1 ? ' fresh' : '');
-          return '<div class="' + cls + '" data-id="' + esc(g.id) + '"><div class="n">' + (g.winnerName ? '★' : (i + 1)) + '</div><div class="g"><b>' + esc(g.name) + '</b>' +
+          var w = won(g);
+          var cls = 'pitem' + (w ? ' won' : '') + (st.giftId === g.id && st.mode !== 'board' ? ' cur' : '') + (fresh.indexOf(g.id) > -1 ? ' fresh' : '');
+          return '<div class="' + cls + '" data-id="' + esc(g.id) + '"><div class="n">' + (w ? '★' : (i + 1)) + '</div><div class="g"><b>' + esc(g.name) + '</b>' +
             (g.details ? '<small>' + esc(g.details) + '</small>' : '') +
-            (g.winnerName ? '<span class="w">' + esc(g.winnerName) + (g.winnerNum ? '<i>כרטיס #' + esc(g.winnerNum) + '</i>' : '') + '</span>' :
-              (st.giftId === g.id && st.mode === 'spinning' ? '<span class="wait">מגרילים עכשיו…</span>' : '')) + '</div></div>';
+            (w ? '<span class="w">' + esc(g.winnerName) + (g.winnerNum ? '<i>כרטיס #' + esc(g.winnerNum) + '</i>' : '') + '</span>' :
+              (st.giftId === g.id && (st.mode === 'spinning' || g.id === hideWin) ? '<span class="wait">מגרילים עכשיו…</span>' : '')) + '</div></div>';
         }).join('') + '</div>';
     }).join('');
 
@@ -322,6 +325,7 @@
     if (!changed) return;
 
     if (s.mode === 'idle') {
+      hideWin = null;
       $('welcome').hidden = false; $('board').hidden = true;
       hideReveal(); slotHide();
       return;
@@ -331,6 +335,7 @@
 
     if (s.mode === 'board' || !g) {
       revealing = false;
+      hideWin = null;
       hideReveal(); slotHide();
       var next = gifts.filter(function (x) { return !x.winnerName; })[0];
       $('now-k').textContent = next ? 'המתנה הבאה' : 'ההגרלה הסתיימה';
@@ -349,6 +354,7 @@
 
     if (s.mode === 'spinning') {
       revealing = false;
+      hideWin = g.id;
       hideReveal();
       sawSpin[g.id] = true;
       if (g.extra && g.pool && g.pool.length && (!extraShown || extraShown.title !== g.extra)) tkExtra.fill();
@@ -366,13 +372,18 @@
       var w = s.winner;
       if (sawSpin[g.id] && prev.mode === 'spinning' && prev.giftId === g.id) {
         revealing = true;
+        hideWin = g.id;
         $('pill').textContent = 'בוחרים…';
         omegaTarget = .5;
         slotLand(w.t, function () {
           revealing = false;
-          if (st.v === s.v) { $('cloud').classList.remove('spin'); showReveal(g, w, true); }
+          if (st.v === s.v) {
+            $('cloud').classList.remove('spin'); showReveal(g, w, true);
+            hideWin = null; renderPanel(); renderWelcomeLists(); // רק עכשיו הזוכה נכנס לרשימה
+          }
         });
       } else {
+        hideWin = null;
         $('cloud').classList.remove('spin');
         showReveal(g, w, false);
       }
@@ -391,8 +402,7 @@
       // הזוכה החדש נכנס לרשימה רק אחרי החשיפה
       if (giftsChanged) syncExtraTicker();
       if (giftsChanged || before !== st.v) {
-        if (revealing) setTimeout(function () { renderPanel(); renderWelcomeLists(); }, 3600);
-        else { renderPanel(); renderWelcomeLists(); }
+        renderPanel(); renderWelcomeLists();
       }
     }).catch(function () {}).finally(function () { setTimeout(poll, POLL_MS); });
   }
