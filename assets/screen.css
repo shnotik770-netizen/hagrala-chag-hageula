@@ -27,10 +27,10 @@ img { display: block; }
 
 /* ---------- top bar ---------- */
 .topbar { position: absolute; top: 0; left: 0; right: 0; height: 120px; display: flex; align-items: center; justify-content: space-between; padding: 0 56px; z-index: 5; }
-.brand { display: flex; align-items: center; gap: 20px; }
-.brand img { width: 170px; height: auto; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45)); }
-.brand b { display: block; font-size: 36px; font-weight: 900; color: var(--gold-l); line-height: 1.1; }
-.brand span { font-size: 22px; color: #f2d9c0; font-weight: 500; }
+.brand { display: flex; align-items: center; gap: 20px; align-self: flex-start; padding: 10px 30px 12px 34px; background: linear-gradient(180deg, #fffaf0, #f4e6c8); border: 3px solid var(--gold); border-top: 0; border-radius: 0 0 28px 28px; box-shadow: 0 16px 34px -12px rgba(0, 0, 0, .6); }
+.brand img { width: 156px; height: auto; filter: drop-shadow(0 4px 8px rgba(79, 6, 17, .3)); }
+.brand b { display: block; font-size: 38px; font-weight: 900; color: var(--maroon); line-height: 1.1; }
+.brand span { font-size: 22px; color: #6b4a33; font-weight: 600; }
 .bh { font-family: var(--serif); font-size: 30px; color: var(--gold-l); font-weight: 700; }
 
 .gold-text {
