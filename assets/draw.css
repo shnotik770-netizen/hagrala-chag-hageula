@@ -82,3 +82,10 @@
 .src input { grid-row: span 2; width: 20px; height: 20px; accent-color: var(--maroon); }
 .src b { grid-column: 2; } .src span { grid-column: 2; font-size: 13px; color: var(--muted); font-weight: 500; }
 .src.on { border-color: var(--maroon); background: #fff7f2; }
+.xhead { flex-wrap: wrap; }
+.xtools { margin-inline-start: auto; display: flex; gap: 4px; }
+.xtools button { border: 1px solid #ddc8a2; background: #fff; border-radius: 9px; padding: 4px 10px; cursor: pointer; font-weight: 700; font-size: 13px; }
+.xedit { border: 2px solid var(--maroon); border-radius: 14px; padding: 12px; margin-bottom: 10px; background: #fffaf5; }
+.xedit .xe-title, .xedit textarea { width: 100%; border: 1.5px solid #e2cfa8; border-radius: 10px; padding: 8px 10px; font: inherit; background: #fff; }
+.xedit .src-choice { margin: 8px 0; }
+.xedit .xe-count { color: var(--muted); font-weight: 500; }

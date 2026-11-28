@@ -122,7 +122,7 @@
     var pages = [
       ['🌐', 'אתר ההרשמה (לקהל)', b],
       ['🎁', 'ביצוע ההגרלה (שליטה מהטלפון)', b + 'draw.html'],
-      ['📺', 'מסך ההגרלה (למקרן באולם)', b + 'screen.html'],
+      ['📺', 'מסך ההגרלה (למקרן באולם — בלי סיסמה)', b + 'screen.html'],
       ['🔐', 'ממשק הניהול', b + 'admin.html']
     ];
     (data && data.coupons || []).forEach(function (c) { pages.push(['⚡', 'רישום מהיר • ' + c.owner, b + 'quick.html?c=' + encodeURIComponent(c.code)]); });

@@ -212,49 +212,80 @@
     if (t > confUntil && !conf.length) c.clearRect(0, 0, 1920, 1080);
   }
 
-  /* ---------------- שמות רצים ---------------- */
-  // מציגים "חלון" של עד 80 שמות בכל סיבוב, ובסוף כל סיבוב עוברים לחלון הבא — כך גם עם אלפי משתתפים הפס קל
-  var tk = { x: 0, w: 0, names: [], pos: 0, ready: false };
+  /* ---------------- שמות רצים (שני פסים) ---------------- */
+  // כל פס מציג "חלון" של עד 80 שמות בכל סיבוב ועובר לחלון הבא — קל גם עם אלפי משתתפים.
+  // פס עליון: שמות של הגרלה נוספת עם רשימה משלה (אם יש). פס תחתון: כל משתתפי ההגרלה.
   var TK_WINDOW = 80;
-  function tickerNames() {
-    var seen = {}, out = [];
-    participants.forEach(function (p) { if (p.t && !seen[p.t]) { seen[p.t] = 1; out.push(p.t); } });
-    return out;
+  function makeTicker(moveEl, getSource) {
+    var t = { x: 0, w: 0, pos: 0, ready: false, srcKey: '' };
+    t.fill = function () {
+      var src = getSource();
+      if (!src) { t.ready = false; moveEl.innerHTML = ''; return; }
+      if (src.key !== t.srcKey) { t.srcKey = src.key; t.pos = 0; }
+      var names = src.names, chunk = [];
+      if (names.length <= TK_WINDOW) chunk = names;
+      else { for (var i = 0; i < TK_WINDOW; i++) chunk.push(names[(t.pos + i) % names.length]); t.pos = (t.pos + TK_WINDOW) % names.length; }
+      var base = '<span><em>✦</em> ' + esc(src.head) + '</span>' + chunk.map(function (n) { return '<span>• ' + esc(n) + '</span>'; }).join('');
+      var html = base, guard = 0;
+      moveEl.innerHTML = html;
+      var trackW = moveEl.parentNode.clientWidth || 1500;
+      while (moveEl.scrollWidth < trackW && guard++ < 30) { html += base; moveEl.innerHTML = html; }
+      t.w = moveEl.scrollWidth;
+      moveEl.innerHTML = html + html;
+      t.x = 0; t.ready = true;
+    };
+    t.step = function (dt) {
+      if (!t.ready || !t.w) return;
+      t.x += 95 * dt;
+      if (t.x >= t.w) t.fill(); // הסיבוב הבא (חלון השמות הבא / הגרלה נוספת אחרת)
+      moveEl.style.transform = 'translateX(' + t.x.toFixed(1) + 'px)';
+    };
+    return t;
+  }
+
+  function uniq(arr) { var seen = {}, out = []; arr.forEach(function (n) { if (n && !seen[n]) { seen[n] = 1; out.push(n); } }); return out; }
+
+  var mainNames = [];
+  var tkMain, tkExtra, extraTurn = 0;
+  function extraSources() {
+    return HG.groups(gifts).filter(function (g) { return g.extra && g.items[0].pool && g.items[0].pool.length; });
+  }
+  function pickExtra() {
+    var list = extraSources();
+    if (!list.length) return null;
+    var cur = findGift(st.giftId);
+    var grp = cur && cur.extra ? list.filter(function (g) { return g.title === cur.extra; })[0] : null;
+    if (!grp) { grp = list[extraTurn % list.length]; extraTurn++; }
+    return { key: grp.title + ':' + grp.items[0].pool.length, head: 'הגרלה נוספת • ' + grp.title, names: uniq(grp.items[0].pool), title: grp.title, count: grp.items[0].pool.length };
+  }
+  var extraShown = null;
+  function syncExtraTicker() {
+    var has = extraSources().length > 0;
+    document.body.classList.toggle('two-tk', has);
+    $('tk2-bar').hidden = !has;
+    if (has) {
+      // אם רשימת השמות של ההגרלה המוצגת השתנתה (עריכה) — מרעננים את הפס מיד
+      var cur = extraShown && extraSources().filter(function (g) { return g.title === extraShown.title; })[0];
+      if (!tkExtra.ready || !cur || cur.items[0].pool.length !== extraShown.count) tkExtra.fill();
+    }
+    if (!has) tkExtra.ready = false;
   }
   function buildTicker() {
-    tk.names = tickerNames();
+    mainNames = uniq(participants.map(function (p) { return p.t; }));
     $('count').textContent = participants.length.toLocaleString('he-IL');
-    if (!tk.ready) fillTicker();
+    if (!tkMain.ready) tkMain.fill();
   }
-  function fillTicker() {
-    var el = $('tk');
-    var names = tk.names;
-    var chunk = [];
-    if (names.length <= TK_WINDOW) chunk = names;
-    else {
-      for (var i = 0; i < TK_WINDOW; i++) chunk.push(names[(tk.pos + i) % names.length]);
-      tk.pos = (tk.pos + TK_WINDOW) % names.length;
-    }
-    var base = '<span><em>✦</em> חג הגאולה י"ט-כ\' כסלו</span>' + chunk.map(function (n) { return '<span>• ' + esc(n) + '</span>'; }).join('');
-    var html = base;
-    el.innerHTML = html;
-    var trackW = el.parentNode.clientWidth || 1500, guard = 0;
-    while (el.scrollWidth < trackW && guard++ < 30) { html += base; el.innerHTML = html; }
-    tk.w = el.scrollWidth;
-    // עותק שני של אותו קטע — כדי שהמעבר בסוף הסיבוב יהיה חלק
-    el.innerHTML = html + html;
-    tk.x = 0;
-    tk.ready = true;
+  function initTickers() {
+    tkMain = makeTicker($('tk'), function () {
+      return mainNames.length ? { key: 'main', head: 'חג הגאולה י"ט-כ\' כסלו', names: mainNames } : null;
+    });
+    tkExtra = makeTicker($('tk2'), function () {
+      extraShown = pickExtra();
+      if (extraShown) { $('tk2-title').textContent = extraShown.title; $('tk2-count').textContent = extraShown.count; }
+      return extraShown;
+    });
   }
-  function drawTicker(dt) {
-    if (!tk.ready || !tk.w) return;
-    tk.x += 95 * dt;
-    if (tk.x >= tk.w) {
-      if (tk.names.length > TK_WINDOW) fillTicker(); // החלון הבא של שמות
-      else tk.x -= tk.w;
-    }
-    $('tk').style.transform = 'translateX(' + tk.x.toFixed(1) + 'px)';
-  }
+  function drawTicker(dt) { tkMain.step(dt); tkExtra.step(dt); }
 
   /* ---------------- לולאת אנימציה ---------------- */
   var lastT = performance.now();
@@ -320,6 +351,7 @@
       revealing = false;
       hideReveal();
       sawSpin[g.id] = true;
+      if (g.extra && g.pool && g.pool.length && (!extraShown || extraShown.title !== g.extra)) tkExtra.fill();
       var names = poolFor(g);
       buildCloud(names);
       omegaTarget = 2.8;
@@ -348,7 +380,7 @@
   }
 
   function poll() {
-    HG.api('drawData').then(function (res) {
+    HG.api('screenData').then(function (res) {
       var key = JSON.stringify(res.gifts);
       var giftsChanged = key !== giftsKey;
       gifts = res.gifts;
@@ -356,6 +388,7 @@
       var before = st.v;
       applyState(res.state);
       // הזוכה החדש נכנס לרשימה רק אחרי החשיפה
+      if (giftsChanged) syncExtraTicker();
       if (giftsChanged || before !== st.v) {
         if (revealing) setTimeout(function () { renderPanel(); renderWelcomeLists(); }, 3600);
         else { renderPanel(); renderWelcomeLists(); }
@@ -364,8 +397,8 @@
   }
 
   function loadNames() {
-    HG.api('drawNames').then(function (res) {
-      participants = res.participants || [];
+    HG.api('screenNames').then(function (res) {
+      participants = (res.names || []).map(function (t) { return { t: t }; });
       buildTicker();
       if (!$('board').hidden && st.mode === 'board') {
         var next = gifts.filter(function (x) { return !x.winnerName; })[0];
@@ -394,11 +427,12 @@
     fit();
     window.addEventListener('resize', fit);
     initRays();
+    initTickers();
     initSparkles();
     slideTimer = setInterval(nextSlide, 9000);
     requestAnimationFrame(frame);
     $('fs').onclick = toggleFs;
     $('stage').addEventListener('dblclick', toggleFs);
-    HG.bindLogin(start);
+    start(); // מסך לקהל — בלי סיסמה
   });
 })();

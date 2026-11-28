@@ -83,6 +83,8 @@ function doPost(e) {
       case 'adminApproveOrder': requireAdmin_(body); return json_(adminApproveOrder_(body));
       case 'adminResendSms': requireAdmin_(body); return json_(adminResendSms_(body));
       case 'adminSetOpen': requireAdmin_(body); return json_(adminSetOpen_(body));
+      case 'screenData': return json_(screenData_());   // מסך ההגרלה לקהל — בלי סיסמה, רק מה שמוצג ממילא
+      case 'screenNames': return json_(screenNames_());
       case 'drawData': requireAdmin_(body); return json_(drawData_(body));
       case 'drawNames': requireAdmin_(body); return json_(drawNames_());
       case 'giftSave': requireAdmin_(body); return json_(giftSave_(body));
@@ -90,6 +92,7 @@ function doPost(e) {
       case 'giftMove': requireAdmin_(body); return json_(giftMove_(body));
       case 'giftReset': requireAdmin_(body); return json_(giftReset_(body));
       case 'extraCreate': requireAdmin_(body); return json_(extraCreate_(body));
+      case 'extraUpdate': requireAdmin_(body); return json_(extraUpdate_(body));
       case 'drawMode': requireAdmin_(body); return json_(drawMode_(body));
       case 'drawStart': requireAdmin_(body); return json_(drawStart_(body));
       case 'drawStop': requireAdmin_(body); return json_(drawStop_(body));
@@ -754,6 +757,16 @@ function drawData_(body) {
   return res;
 }
 
+/** למסך הציבורי: מצב ההגרלה + המתנות והזוכים (שם ומספר כרטיס בלבד — בלי טלפון/מייל). */
+function screenData_() {
+  return { ok: true, state: drawState_(), gifts: gifts_() };
+}
+
+/** למסך הציבורי: רק השמות שעל הכרטיסים. */
+function screenNames_() {
+  return { ok: true, names: participants_().map(function (p) { return p.t; }) };
+}
+
 function drawNames_() {
   return { ok: true, participants: participants_() };
 }
@@ -768,8 +781,15 @@ function giftSave_(body) {
     if (!row) throw userError_('המתנה לא נמצאה.');
     sh.getRange(row, G.NAME, 1, 2).setValues([[safeCell_(name), safeCell_(details)]]);
   } else {
-    var max = gifts_().reduce(function (m, g) { return Math.max(m, g.order); }, 0);
-    sh.appendRow([uuid_().slice(0, 10), max + 1, safeCell_(name), safeCell_(details), safeCell_(clean_(body.extra, 60)), '', '', '', '']);
+    var all = gifts_();
+    var max = all.reduce(function (m, g) { return Math.max(m, g.order); }, 0);
+    var extra = clean_(body.extra, 60), pool = '';
+    if (extra) {
+      var sib = all.filter(function (g) { return g.extra === extra; })[0];
+      if (!sib) throw userError_('ההגרלה הנוספת לא נמצאה.');
+      pool = sib.pool && sib.pool.length ? JSON.stringify(sib.pool) : '';
+    }
+    sh.appendRow([uuid_().slice(0, 10), max + 1, safeCell_(name), safeCell_(details), safeCell_(extra), pool, '', '', '']);
   }
   giftsChanged_();
   return { ok: true, gifts: gifts_() };
@@ -828,6 +848,26 @@ function extraCreate_(body) {
   var rows = giftNames.map(function (n, i) { return [uuid_().slice(0, 10), max + 1 + i, safeCell_(n), '', safeCell_(title), pool, '', '', '']; });
   var sh = sheet_(SHEETS.GIFTS);
   sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  giftsChanged_();
+  return { ok: true, gifts: gifts_() };
+}
+
+/** עריכת הגרלה נוספת: שם, ורשימת השמות (ריק = כל כרטיסי ההגרלה). זוכים שכבר נבחרו נשארים. */
+function extraUpdate_(body) {
+  var oldTitle = clean_(body.oldTitle, 60);
+  var title = clean_(body.title, 60);
+  var names = (Array.isArray(body.names) ? body.names : []).map(function (x) { return clean_(x, 60); }).filter(String).slice(0, 1000);
+  if (!oldTitle || !title) throw userError_('יש לתת שם להגרלה הנוספת.');
+  if (names.length === 1) throw userError_('ברשימת השמות צריכים להיות לפחות 2 שמות (או לבחור "מכל כרטיסי ההגרלה").');
+  var list = gifts_();
+  var mine = list.filter(function (g) { return g.extra === oldTitle; });
+  if (!mine.length) throw userError_('ההגרלה הנוספת לא נמצאה.');
+  if (title !== oldTitle && list.some(function (g) { return g.extra === title; })) throw userError_('כבר קיימת הגרלה נוספת בשם הזה.');
+  var st = drawState_();
+  if (st.mode === 'spinning' && mine.some(function (g) { return g.id === st.giftId; })) throw userError_('אי אפשר לערוך בזמן שמגרילים בהגרלה הזאת.');
+  var sh = sheet_(SHEETS.GIFTS);
+  var pool = names.length ? JSON.stringify(names) : '';
+  mine.forEach(function (g) { sh.getRange(giftRow_(g.id), G.EXTRA, 1, 2).setValues([[safeCell_(title), pool]]); });
   giftsChanged_();
   return { ok: true, gifts: gifts_() };
 }

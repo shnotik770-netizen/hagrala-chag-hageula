@@ -70,7 +70,9 @@
     var spinning = state.mode === 'spinning';
     $('groups').innerHTML = HG.groups(gifts).map(function (grp) {
       var head = grp.extra
-        ? '<h4><em>הגרלה נוספת</em>' + esc(grp.title) + '<span class="pool">' + (grp.items[0].pool ? 'מרשימה של ' + grp.items[0].pool.length + ' שמות' : 'מכל כרטיסי ההגרלה') + '</span></h4>'
+        ? '<h4 class="xhead"><em>הגרלה נוספת</em>' + esc(grp.title) + '<span class="pool">' + (grp.items[0].pool ? 'מרשימה של ' + grp.items[0].pool.length + ' שמות' : 'מכל כרטיסי ההגרלה') + '</span>' +
+          '<span class="xtools"><button data-xedit="' + esc(grp.title) + '">✎ עריכה</button><button data-xadd="' + esc(grp.title) + '">+ מתנה</button></span></h4>' +
+          '<div class="xedit" data-xform="' + esc(grp.title) + '" hidden></div>'
         : '<h4>ההגרלה הגדולה (לפי התוכנית)</h4>';
       return '<div class="grp">' + head + grp.items.map(function (g, i) {
         var cur = state.giftId === g.id && state.mode !== 'board' && state.mode !== 'idle';
@@ -87,6 +89,46 @@
           '</div><div class="tools">' + tools + '</div></div>';
       }).join('') + '</div>';
     }).join('') || '<p class="lead">אין עדיין מתנות.</p>';
+  }
+
+  function groupOf(title) { return gifts.filter(function (g) { return g.extra === title; }); }
+
+  function startExtraEdit(title) {
+    var items = groupOf(title);
+    var box = document.querySelector('.xedit[data-xform="' + CSS.escape(title) + '"]');
+    if (!items.length || !box) return;
+    editingId = 'x:' + title;
+    var pool = items[0].pool || [];
+    box.innerHTML = '<div class="field"><label>שם ההגרלה</label><input class="xe-title" maxlength="60" value="' + esc(title) + '"></div>' +
+      '<div class="src-choice">' +
+      '<label class="src' + (pool.length ? '' : ' on') + '"><input type="radio" name="xe-src" value="all"' + (pool.length ? '' : ' checked') + '><b>מכל כרטיסי ההגרלה הקיימים</b><span>כרטיס שכבר זכה לא משתתף שוב</span></label>' +
+      '<label class="src' + (pool.length ? ' on' : '') + '"><input type="radio" name="xe-src" value="list"' + (pool.length ? ' checked' : '') + '><b>מרשימת שמות</b><span>כל שם בשורה — אפשר להוסיף, למחוק ולתקן</span></label></div>' +
+      '<div class="field xe-names-box"' + (pool.length ? '' : ' hidden') + '><label>שמות המשתתפים — כל שם בשורה <small class="xe-count">' + pool.length + ' שמות</small></label><textarea class="xe-names" rows="8">' + esc(pool.join('\n')) + '</textarea></div>' +
+      '<p class="hint">זוכים שכבר נבחרו בהגרלה הזאת נשארים גם אם מוחקים אותם מהרשימה.</p>' +
+      '<div style="display:flex;gap:8px"><button class="btn maroon" data-xsave="' + esc(title) + '">שמירה</button><button class="btn light" data-cancel="1">ביטול</button></div>';
+    box.hidden = false;
+    box.querySelectorAll('input[name="xe-src"]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        var list = box.querySelector('input[name="xe-src"]:checked').value === 'list';
+        box.querySelector('.xe-names-box').hidden = !list;
+        box.querySelectorAll('.src').forEach(function (l) { l.classList.toggle('on', l.querySelector('input').checked); });
+      });
+    });
+    box.querySelector('.xe-names').addEventListener('input', function () {
+      box.querySelector('.xe-count').textContent = this.value.split(/\r?\n/).filter(function (x) { return x.trim(); }).length + ' שמות';
+    });
+    box.querySelector('.xe-title').focus();
+  }
+
+  function saveExtraEdit(title, btn) {
+    var box = document.querySelector('.xedit[data-xform="' + CSS.escape(title) + '"]');
+    var list = box.querySelector('input[name="xe-src"]:checked').value === 'list';
+    var names = list ? box.querySelector('.xe-names').value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(String) : [];
+    if (list && names.length < 2) return toast('יש להזין לפחות 2 שמות (או לבחור "מכל כרטיסי ההגרלה").', true);
+    btn.disabled = true;
+    call('extraUpdate', { oldTitle: title, title: box.querySelector('.xe-title').value, names: names })
+      .then(function () { editingId = null; renderGroups(); toast('ההגרלה הנוספת עודכנה'); })
+      .catch(function (er) { btn.disabled = false; fail(er); });
   }
 
   function startEdit(id) {
@@ -120,6 +162,12 @@
     else if (d.start) startDraw(d.start);
     else if (d.up || d.down) call('giftMove', { id: d.up || d.down, dir: d.up ? 'up' : 'down' }).catch(fail);
     else if (d.edit) startEdit(d.edit);
+    else if (d.xedit) startExtraEdit(d.xedit);
+    else if (d.xsave) saveExtraEdit(d.xsave, b);
+    else if (d.xadd) {
+      var nm = window.prompt('שם המתנה שתתווסף ל"' + d.xadd + '":');
+      if (nm && nm.trim()) call('giftSave', { name: nm, details: '', extra: d.xadd }).then(function () { toast('המתנה נוספה'); }).catch(fail);
+    }
     else if (d.cancel) { editingId = null; renderGroups(); }
     else if (d.save) {
       b.disabled = true;

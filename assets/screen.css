@@ -161,3 +161,11 @@ body:hover .fs-btn { opacity: 1; }
 .lite .rays, .lite .burst { animation: none; }
 .lite .portrait { animation: none; }
 .lite #sparkles { display: none; }
+
+/* פס שמות שני — הגרלה נוספת עם רשימה משלה */
+.ticker.tk2 { bottom: 96px; height: 66px; background: linear-gradient(180deg, #8f1426, #5b0715); color: #fff1cf; box-shadow: 0 -8px 20px rgba(0, 0, 0, .35); z-index: 7; }
+.tk2 .tk-label { background: linear-gradient(180deg, #ffe39a, #e2ae45); color: var(--maroon-d); font-size: 24px; }
+.tk2 .tk-label b { background: var(--maroon); color: var(--gold-l); }
+.tk2 .tk-move { font-size: 28px; }
+.tk2 .tk-move em { color: var(--gold-l); }
+.two-tk .scene { bottom: 162px; }
