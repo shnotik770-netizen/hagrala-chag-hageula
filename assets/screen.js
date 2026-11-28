@@ -381,6 +381,7 @@
 
   function poll() {
     HG.api('screenData').then(function (res) {
+      document.body.classList.toggle('hide-count', !!(res.settings && res.settings.showCount === false));
       var key = JSON.stringify(res.gifts);
       var giftsChanged = key !== giftsKey;
       gifts = res.gifts;

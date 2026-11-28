@@ -169,3 +169,6 @@ body:hover .fs-btn { opacity: 1; }
 .tk2 .tk-move { font-size: 28px; }
 .tk2 .tk-move em { color: var(--gold-l); }
 .two-tk .scene { bottom: 162px; }
+
+/* הסתרת מספר המשתתפים (מהגדרות דף הביצוע) */
+.hide-count .tk-label b { display: none; }

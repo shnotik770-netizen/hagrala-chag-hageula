@@ -39,6 +39,18 @@
         <span class="sync" id="sync" title="מסונכרן">●</span>
       </div>
 
+      <!-- הגדרות -->
+      <div class="card settings">
+        <div class="set-row">
+          <div><b>מספר המשתתפים על המסך</b><span>המספר שבפס השמות התחתון</span></div>
+          <div class="seg small"><button type="button" data-set="showCount" data-val="1" id="s-count-on">מוצג</button><button type="button" data-set="showCount" data-val="0" id="s-count-off">מוסתר</button></div>
+        </div>
+        <div class="set-row">
+          <div><b>כרטיס שזכה</b><span>חל על ההגרלות הבאות, גם בהגרלות הנוספות</span></div>
+          <div class="seg small"><button type="button" data-set="repeatWinners" data-val="0" id="s-rep-off">יוצא מההגרלה</button><button type="button" data-set="repeatWinners" data-val="1" id="s-rep-on">נשאר בהגרלה</button></div>
+        </div>
+      </div>
+
       <!-- ההגרלה הנוכחית -->
       <div class="card live" id="live" hidden>
         <div class="live-k" id="live-k"></div>
@@ -76,7 +88,7 @@
           <div class="field"><label for="x-gifts">מתנות — כל מתנה בשורה</label><textarea id="x-gifts" rows="3" placeholder="משחק קופסה&#10;ספר"></textarea></div>
           <div class="field"><label>ממי מגרילים?</label>
             <div class="src-choice">
-              <label class="src on"><input type="radio" name="x-src" value="all" checked><b>מכל כרטיסי ההגרלה הקיימים</b><span>אותם כרטיסים של ההגרלה הגדולה (כרטיס שכבר זכה לא משתתף שוב)</span></label>
+              <label class="src on"><input type="radio" name="x-src" value="all" checked><b>מכל כרטיסי ההגרלה הקיימים</b><span>אותם כרטיסים של ההגרלה הגדולה (כרטיס שזכה — לפי ההגדרה למעלה)</span></label>
               <label class="src"><input type="radio" name="x-src" value="list"><b>מרשימת שמות חדשה</b><span>מדביקים שמות — כל שם בשורה</span></label>
             </div>
           </div>

@@ -94,6 +94,7 @@ function doPost(e) {
       case 'extraCreate': requireAdmin_(body); return json_(extraCreate_(body));
       case 'extraUpdate': requireAdmin_(body); return json_(extraUpdate_(body));
       case 'drawMode': requireAdmin_(body); return json_(drawMode_(body));
+      case 'drawSettings': requireAdmin_(body); return json_(saveDrawSettings_(body));
       case 'drawStart': requireAdmin_(body); return json_(drawStart_(body));
       case 'drawStop': requireAdmin_(body); return json_(drawStop_(body));
       default: return json_({ ok: false, error: 'פעולה לא מוכרת.' });
@@ -751,15 +752,29 @@ function participantsChanged_() {
   CacheService.getScriptCache().remove('participants_v2');
 }
 
+/** הגדרות ההגרלה: showCount — מספר המשתתפים מוצג במסך; repeatWinners — כרטיס שזכה נשאר בהגרלה. */
+function drawSettings_() {
+  var d = { showCount: true, repeatWinners: false };
+  try { var v = JSON.parse(prop_('DRAW_SETTINGS') || '{}'); if (typeof v.showCount === 'boolean') d.showCount = v.showCount; if (typeof v.repeatWinners === 'boolean') d.repeatWinners = v.repeatWinners; } catch (e) {}
+  return d;
+}
+
+function saveDrawSettings_(body) {
+  var d = drawSettings_();
+  if (typeof body.showCount === 'boolean') d.showCount = body.showCount;
+  if (typeof body.repeatWinners === 'boolean') d.repeatWinners = body.repeatWinners;
+  PropertiesService.getScriptProperties().setProperty('DRAW_SETTINGS', JSON.stringify(d));
+  log_('draw_settings', JSON.stringify(d));
+  return { ok: true, settings: d };
+}
+
 function drawData_(body) {
-  var st = drawState_();
-  var res = { ok: true, state: st, gifts: gifts_() };
-  return res;
+  return { ok: true, state: drawState_(), gifts: gifts_(), settings: drawSettings_() };
 }
 
 /** למסך הציבורי: מצב ההגרלה + המתנות והזוכים (שם ומספר כרטיס בלבד — בלי טלפון/מייל). */
 function screenData_() {
-  return { ok: true, state: drawState_(), gifts: gifts_() };
+  return { ok: true, state: drawState_(), gifts: gifts_(), settings: { showCount: drawSettings_().showCount } };
 }
 
 /** למסך הציבורי: רק השמות שעל הכרטיסים. */
@@ -886,10 +901,13 @@ function drawStart_(body) {
   return { ok: true, state: setDrawState_({ mode: 'spinning', giftId: g.id }) };
 }
 
-/** רשימת המועמדים למתנה: מי שעוד לא זכה (כרטיס זוכה לא משתתף שוב; ברשימה נוספת — שם שכבר זכה בה). */
+/** רשימת המועמדים למתנה. ברירת מחדל: כרטיס שזכה יוצא מההגרלה (ברשימה נוספת — שם שכבר זכה בה).
+ *  כשבהגדרות נבחר "כרטיס שזכה נשאר בהגרלה" — כולם משתתפים תמיד. */
 function candidates_(g) {
   var all = gifts_();
+  var repeat = drawSettings_().repeatWinners;
   if (g.pool && g.pool.length) {
+    if (repeat) return g.pool.map(function (n) { return { n: '', t: n }; });
     var won = {};
     all.forEach(function (x) { if (x.extra === g.extra && x.winnerName) won[x.winnerName] = (won[x.winnerName] || 0) + 1; });
     return g.pool.filter(function (n) {
@@ -898,7 +916,7 @@ function candidates_(g) {
     }).map(function (n) { return { n: '', t: n }; });
   }
   var wonNums = {};
-  all.forEach(function (x) { if (x.winnerNum) wonNums[x.winnerNum] = true; });
+  if (!repeat) all.forEach(function (x) { if (x.winnerNum) wonNums[x.winnerNum] = true; });
   participantsChanged_();
   return participants_().filter(function (p) { return !wonNums[p.n]; });
 }

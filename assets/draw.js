@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var $ = HG.$, esc = HG.esc;
-  var state = { mode: 'idle', v: 0 }, gifts = [], participants = [];
+  var state = { mode: 'idle', v: 0 }, gifts = [], participants = [], settings = { showCount: true, repeatWinners: false };
   var editingId = null, busy = false, pollTimer = null, rollTimer = null;
 
   function toast(msg, err) {
@@ -16,6 +16,7 @@
   function apply(res) {
     if (res.gifts) gifts = res.gifts;
     if (res.state) state = res.state;
+    if (res.settings) settings = res.settings;
     render();
   }
 
@@ -28,6 +29,10 @@
   function render() {
     $('m-idle').classList.toggle('on', state.mode === 'idle');
     $('m-board').classList.toggle('on', state.mode !== 'idle');
+    $('s-count-on').classList.toggle('on', settings.showCount);
+    $('s-count-off').classList.toggle('on', !settings.showCount);
+    $('s-rep-on').classList.toggle('on', settings.repeatWinners);
+    $('s-rep-off').classList.toggle('on', !settings.repeatWinners);
     renderLive();
     if (!editingId) renderGroups();
   }
@@ -101,7 +106,7 @@
     var pool = items[0].pool || [];
     box.innerHTML = '<div class="field"><label>שם ההגרלה</label><input class="xe-title" maxlength="60" value="' + esc(title) + '"></div>' +
       '<div class="src-choice">' +
-      '<label class="src' + (pool.length ? '' : ' on') + '"><input type="radio" name="xe-src" value="all"' + (pool.length ? '' : ' checked') + '><b>מכל כרטיסי ההגרלה הקיימים</b><span>כרטיס שכבר זכה לא משתתף שוב</span></label>' +
+      '<label class="src' + (pool.length ? '' : ' on') + '"><input type="radio" name="xe-src" value="all"' + (pool.length ? '' : ' checked') + '><b>מכל כרטיסי ההגרלה הקיימים</b><span>כרטיס שזכה — לפי ההגדרה למעלה</span></label>' +
       '<label class="src' + (pool.length ? ' on' : '') + '"><input type="radio" name="xe-src" value="list"' + (pool.length ? ' checked' : '') + '><b>מרשימת שמות</b><span>כל שם בשורה — אפשר להוסיף, למחוק ולתקן</span></label></div>' +
       '<div class="field xe-names-box"' + (pool.length ? '' : ' hidden') + '><label>שמות המשתתפים — כל שם בשורה <small class="xe-count">' + pool.length + ' שמות</small></label><textarea class="xe-names" rows="8">' + esc(pool.join('\n')) + '</textarea></div>' +
       '<p class="hint">זוכים שכבר נבחרו בהגרלה הזאת נשארים גם אם מוחקים אותם מהרשימה.</p>' +
@@ -159,6 +164,13 @@
     if (!b) return;
     var d = b.dataset;
     if (d.mode) { call('drawMode', { mode: d.mode }).catch(fail); }
+    else if (d.set) {
+      var val = d.val === '1', upd = {};
+      upd[d.set] = val;
+      call('drawSettings', upd).then(function () {
+        toast(d.set === 'showCount' ? (val ? 'מספר המשתתפים מוצג על המסך' : 'מספר המשתתפים הוסתר מהמסך') : (val ? 'מעכשיו כרטיס שזכה נשאר בהגרלה' : 'מעכשיו כרטיס שזכה יוצא מההגרלה'));
+      }).catch(fail);
+    }
     else if (d.start) startDraw(d.start);
     else if (d.up || d.down) call('giftMove', { id: d.up || d.down, dir: d.up ? 'up' : 'down' }).catch(fail);
     else if (d.edit) startEdit(d.edit);
