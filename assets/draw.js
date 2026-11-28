@@ -70,7 +70,7 @@
     var spinning = state.mode === 'spinning';
     $('groups').innerHTML = HG.groups(gifts).map(function (grp) {
       var head = grp.extra
-        ? '<h4><em>הגרלה נוספת</em>' + esc(grp.title) + '<span class="pool">' + (grp.items[0].pool ? grp.items[0].pool.length + ' שמות ברשימה' : 'מכל המשתתפים') + '</span></h4>'
+        ? '<h4><em>הגרלה נוספת</em>' + esc(grp.title) + '<span class="pool">' + (grp.items[0].pool ? 'מרשימה של ' + grp.items[0].pool.length + ' שמות' : 'מכל כרטיסי ההגרלה') + '</span></h4>'
         : '<h4>ההגרלה הגדולה (לפי התוכנית)</h4>';
       return '<div class="grp">' + head + grp.items.map(function (g, i) {
         var cur = state.giftId === g.id && state.mode !== 'board' && state.mode !== 'idle';
@@ -154,6 +154,12 @@
     }).catch(function () {});
   }
 
+  function syncSrc() {
+    var list = document.querySelector('input[name="x-src"]:checked').value === 'list';
+    $('x-names-box').hidden = !list;
+    document.querySelectorAll('.src').forEach(function (l) { l.classList.toggle('on', l.querySelector('input').checked); });
+  }
+
   function lines(id) { return $(id).value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(String); }
 
   function start() {
@@ -178,15 +184,18 @@
     });
     $('x-names').addEventListener('input', function () {
       var n = lines('x-names').length;
-      $('x-count').textContent = n ? n + ' שמות' : 'ריק = כל משתתפי ההגרלה';
+      $('x-count').textContent = n + ' שמות';
     });
+    document.querySelectorAll('input[name="x-src"]').forEach(function (r) { r.addEventListener('change', syncSrc); });
     $('extra-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      var names = lines('x-names');
+      var useList = document.querySelector('input[name="x-src"]:checked').value === 'list';
+      var names = useList ? lines('x-names') : [];
+      if (useList && names.length < 2) return toast('יש להדביק לפחות 2 שמות (או לבחור "מכל כרטיסי ההגרלה").', true);
       var giftsList = lines('x-gifts');
       if (!giftsList.length) return toast('יש להזין לפחות מתנה אחת.', true);
       call('extraCreate', { title: $('x-title').value, gifts: giftsList, names: names })
-        .then(function () { $('extra-form').reset(); $('x-count').textContent = ''; $('extra-card').open = false; toast('ההגרלה הנוספת נוצרה — היא מופיעה ברשימה'); })
+        .then(function () { $('extra-form').reset(); syncSrc(); $('x-count').textContent = ''; $('extra-card').open = false; toast('ההגרלה הנוספת נוצרה — היא מופיעה ברשימה'); })
         .catch(fail);
     });
     HG.bindLogin(start);

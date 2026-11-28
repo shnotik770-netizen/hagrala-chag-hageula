@@ -253,7 +253,9 @@ function checkCoupon_(body) {
   if (!isAdmin_(body)) requireOpen_();
   var qty = Math.max(1, Math.min(CONFIG.MAX_TICKETS_PER_ORDER, parseInt(body.qty, 10) || 1));
   var c = validateCoupon_(body.code, qty);
-  return { ok: true, owner: c.owner, code: c.code };
+  var res = { ok: true, owner: c.owner, code: c.code };
+  if (isAdmin_(body)) { res.used = couponUsage_(c.code); res.limit = c.limit; }
+  return res;
 }
 
 /* ======================= הזמנות ======================= */
@@ -718,16 +720,32 @@ function setDrawState_(st) {
   return st;
 }
 
-/** משתתפים: כל כרטיס = רשומה (מספר + שם). נשמר במטמון לדקה. */
+/** משתתפים: כל כרטיס = רשומה (מספר + שם). נשמר במטמון לדקה, מחולק לחלקים (מגבלת 100KB לערך). */
 function participants_() {
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('participants_v1');
-  if (hit) return JSON.parse(hit);
+  var meta = cache.get('participants_v2');
+  if (meta) {
+    var keys = [];
+    for (var k = 0; k < Number(meta); k++) keys.push('participants_v2_' + k);
+    var parts = cache.getAll(keys);
+    if (keys.every(function (key) { return parts[key] != null; })) {
+      try { return JSON.parse(keys.map(function (key) { return parts[key]; }).join('')); } catch (e) {}
+    }
+  }
   var list = rows_(SHEETS.TICKETS).filter(function (r) { return r[0]; }).map(function (r) {
     return { n: String(r[0]), t: String(r[2]).replace(/^'/, '') };
   });
-  try { cache.put('participants_v1', JSON.stringify(list), 60); } catch (e) { /* גדול מדי למטמון */ }
+  try {
+    var str = JSON.stringify(list), size = 90000, obj = {}, count = Math.ceil(str.length / size) || 1;
+    for (var i = 0; i < count; i++) obj['participants_v2_' + i] = str.slice(i * size, (i + 1) * size);
+    cache.putAll(obj, 60);
+    cache.put('participants_v2', String(count), 60);
+  } catch (e) { /* בלי מטמון — נקרא מהגיליון */ }
   return list;
+}
+
+function participantsChanged_() {
+  CacheService.getScriptCache().remove('participants_v2');
 }
 
 function drawData_(body) {
@@ -841,7 +859,7 @@ function candidates_(g) {
   }
   var wonNums = {};
   all.forEach(function (x) { if (x.winnerNum) wonNums[x.winnerNum] = true; });
-  CacheService.getScriptCache().remove('participants_v1');
+  participantsChanged_();
   return participants_().filter(function (p) { return !wonNums[p.n]; });
 }
 

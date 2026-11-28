@@ -16,10 +16,8 @@ img { display: block; }
   background: radial-gradient(ellipse 70% 60% at 50% 42%, #9c1a2c 0%, #6a0a18 38%, var(--maroon-d) 72%, var(--maroon-dd) 100%);
 }
 .rays {
-  position: absolute; left: 50%; top: 42%; width: 3200px; height: 3200px; margin: -1600px 0 0 -1600px; opacity: .22;
-  background: repeating-conic-gradient(from 0deg, rgba(246, 221, 153, .55) 0deg 4deg, transparent 4deg 15deg);
-  -webkit-mask: radial-gradient(circle, #000 0%, transparent 62%); mask: radial-gradient(circle, #000 0%, transparent 62%);
-  animation: rays 90s linear infinite;
+  position: absolute; left: 50%; top: 42%; width: 1600px; height: 1600px; margin: -800px 0 0 -800px; opacity: .22;
+  background-size: 100% 100%; will-change: transform; animation: rays 90s linear infinite;
 }
 @keyframes rays { to { transform: rotate(360deg); } }
 .glow { position: absolute; left: 50%; top: 40%; width: 1100px; height: 700px; margin: -350px 0 0 -550px; border-radius: 50%;
@@ -47,7 +45,7 @@ img { display: block; }
 @keyframes fadeIn { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
 
 /* welcome */
-.portrait { position: absolute; bottom: -4px; height: 640px; width: auto; filter: drop-shadow(0 30px 40px rgba(0, 0, 0, .55)); animation: breathe 9s ease-in-out infinite; }
+.portrait { position: absolute; bottom: -4px; height: 640px; width: auto; filter: drop-shadow(0 30px 40px rgba(0, 0, 0, .55)); will-change: transform; animation: breathe 9s ease-in-out infinite; }
 .portrait.right { right: -40px; }
 .portrait.left { left: -60px; animation-delay: -4.5s; }
 @keyframes breathe { 50% { transform: translateY(-10px) scale(1.012); } }
@@ -121,8 +119,7 @@ img { display: block; }
 @keyframes blink { 50% { opacity: .55; } }
 
 .reveal { position: absolute; inset: 120px 0 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 6; }
-.burst { position: absolute; left: 50%; top: 52%; width: 1500px; height: 1500px; margin: -750px 0 0 -750px; opacity: .55;
-  background: repeating-conic-gradient(rgba(255, 228, 140, .7) 0 6deg, transparent 6deg 18deg); -webkit-mask: radial-gradient(circle, #000, transparent 60%); mask: radial-gradient(circle, #000, transparent 60%); animation: rays 30s linear infinite; }
+.burst { position: absolute; left: 50%; top: 52%; width: 1500px; height: 1500px; margin: -750px 0 0 -750px; opacity: .55; background-size: 100% 100%; will-change: transform; animation: rays 30s linear infinite; }
 .win-banner { position: relative; font-family: var(--serif); font-size: 110px; font-weight: 900; color: var(--maroon-d); background: linear-gradient(180deg, #fff1b8, #e6b54e);
   padding: 0 60px; border-radius: 24px; transform: rotate(-3deg); box-shadow: 0 16px 0 #9a6d1c, 0 30px 50px rgba(0, 0, 0, .5); animation: pop 0.7s cubic-bezier(.2, 1.6, .4, 1) both; }
 .win-ticket { position: relative; margin-top: 50px; display: flex; min-width: 980px; border-radius: 30px; overflow: hidden; background: linear-gradient(180deg, #fffdf6, #f3e3bd);
@@ -159,3 +156,8 @@ img { display: block; }
 .fs-btn { position: fixed; z-index: 50; bottom: 10px; left: 10px; width: 44px; height: 44px; border-radius: 12px; border: 0; background: rgba(0, 0, 0, .35); color: #fff; font-size: 22px; cursor: pointer; opacity: 0; transition: opacity .3s; }
 body:hover .fs-btn { opacity: 1; }
 :fullscreen .fs-btn { display: none; }
+
+/* מצב חסכוני — במחשב חלש (נקבע אוטומטית לפי קצב הרענון) */
+.lite .rays, .lite .burst { animation: none; }
+.lite .portrait { animation: none; }
+.lite #sparkles { display: none; }

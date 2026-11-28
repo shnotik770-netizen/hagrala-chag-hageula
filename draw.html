@@ -70,14 +70,18 @@
       <!-- הגרלה נוספת -->
       <details class="card admin-card extra-card" id="extra-card">
         <summary><h3>➕ הגרלה נוספת (לא לפי התוכנית)</h3></summary>
-        <p class="lead">הגרלה עם רשימת שמות ומתנות משלה. הזוכים יתווספו על המסך לרשימת הזוכים, עם שם ההגרלה הנוספת.</p>
+        <p class="lead">הגרלה עם כותרת ומתנות משלה — מכל כרטיסי ההגרלה הקיימים או מרשימת שמות חדשה. על המסך היא מופיעה עם הכותרת שלה, בהמשך לרשימת ההגרלה הגדולה, והזוכים שלה נוספים תחתיה.</p>
         <form id="extra-form" class="extra-form">
-          <div class="field"><label for="x-title">שם ההגרלה</label><input id="x-title" maxlength="60" placeholder='למשל: הגרלת ילדים' required></div>
-          <div class="grid2">
-            <div class="field"><label for="x-gifts">מתנות — כל מתנה בשורה</label><textarea id="x-gifts" rows="5" placeholder="משחק קופסה&#10;ספר"></textarea></div>
-            <div class="field"><label for="x-names">שמות המשתתפים — כל שם בשורה</label><textarea id="x-names" rows="5" placeholder="השאירו ריק כדי להגריל מכל משתתפי ההגרלה"></textarea>
-              <small class="hint" id="x-count"></small></div>
+          <div class="field"><label for="x-title">שם ההגרלה (הכותרת שתופיע על המסך)</label><input id="x-title" maxlength="60" placeholder='למשל: הגרלת הפתעה' required></div>
+          <div class="field"><label for="x-gifts">מתנות — כל מתנה בשורה</label><textarea id="x-gifts" rows="3" placeholder="משחק קופסה&#10;ספר"></textarea></div>
+          <div class="field"><label>ממי מגרילים?</label>
+            <div class="src-choice">
+              <label class="src on"><input type="radio" name="x-src" value="all" checked><b>מכל כרטיסי ההגרלה הקיימים</b><span>אותם כרטיסים של ההגרלה הגדולה (כרטיס שכבר זכה לא משתתף שוב)</span></label>
+              <label class="src"><input type="radio" name="x-src" value="list"><b>מרשימת שמות חדשה</b><span>מדביקים שמות — כל שם בשורה</span></label>
+            </div>
           </div>
+          <div class="field" id="x-names-box" hidden><label for="x-names">שמות המשתתפים — כל שם בשורה</label><textarea id="x-names" rows="6" placeholder="יוסי כהן&#10;חנה לוי"></textarea>
+            <small class="hint" id="x-count"></small></div>
           <button class="btn maroon">יצירת ההגרלה הנוספת</button>
         </form>
       </details>

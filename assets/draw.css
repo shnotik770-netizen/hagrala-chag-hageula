@@ -77,3 +77,8 @@
 @keyframes flash { 0% { background: #fff1b8; } 100% { background: #fff; } }
 @media (max-width: 860px) { .quick-grid { grid-template-columns: 1fr; } .session-log { position: static; } }
 @media (max-width: 520px) { .draw-wrap .card { padding: 16px; } .seg button { font-size: 14px; padding: 10px 6px; } .live h2 { font-size: 26px; } .stop-btn { font-size: 26px; padding: 22px 10px; } }
+.src-choice { display: grid; gap: 8px; }
+.field .src, .src { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; background: #fff; }
+.src input { grid-row: span 2; width: 20px; height: 20px; accent-color: var(--maroon); }
+.src b { grid-column: 2; } .src span { grid-column: 2; font-size: 13px; color: var(--muted); font-weight: 500; }
+.src.on { border-color: var(--maroon); background: #fff7f2; }

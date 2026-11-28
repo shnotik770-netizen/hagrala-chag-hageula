@@ -87,6 +87,7 @@
     }).join('') || '<tr><td colspan="6">אין עדיין קודים.</td></tr>';
 
     renderSummary();
+    renderLinks();
     renderTickets();
   }
 
@@ -112,6 +113,36 @@
       '</b></td><td>' + Object.keys(cc.orders).length + '</td><td>—</td><td>' + bar(cc.tickets) + '</td><td></td></tr>');
     rows.push('<tr class="tot-row"><td>סה"כ</td><td><b class="big-n">' + data.tickets.length + '</b></td><td colspan="4"></td></tr>');
     $('summary-body').innerHTML = rows.join('');
+  }
+
+  /* ---------------- דפים פנימיים: מעבר + העתקת כתובת ---------------- */
+  function baseUrl() { return location.href.replace(/[^/]*([?#].*)?$/, ''); }
+  function renderLinks() {
+    var b = baseUrl();
+    var pages = [
+      ['🌐', 'אתר ההרשמה (לקהל)', b],
+      ['🎁', 'ביצוע ההגרלה (שליטה מהטלפון)', b + 'draw.html'],
+      ['📺', 'מסך ההגרלה (למקרן באולם)', b + 'screen.html'],
+      ['🔐', 'ממשק הניהול', b + 'admin.html']
+    ];
+    (data && data.coupons || []).forEach(function (c) { pages.push(['⚡', 'רישום מהיר • ' + c.owner, b + 'quick.html?c=' + encodeURIComponent(c.code)]); });
+    $('links-body').innerHTML = pages.map(function (p) {
+      return '<div class="link-row"><span class="ic">' + p[0] + '</span><div class="lt"><b>' + esc(p[1]) + '</b><span class="ltr">' + esc(p[2]) + '</span></div>' +
+        '<a class="btn light" href="' + esc(p[2]) + '" target="_blank" rel="noopener">פתיחה ↗</a>' +
+        '<button class="btn maroon" data-copy="' + esc(p[2]) + '">העתקת קישור</button></div>';
+    }).join('');
+  }
+
+  function copyText(text, btn) {
+    function done() { var t = btn.textContent; btn.textContent = '✓ הועתק'; setTimeout(function () { btn.textContent = t; }, 1500); }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { window.prompt('העתיקו את הקישור:', text); }
+      ta.remove();
+    }
   }
 
   function renderOpen(open) {
@@ -140,7 +171,10 @@
         x.payerName.toLowerCase().indexOf(q) > -1 || x.phone.replace(/\D/g, '').indexOf(q.replace(/\D/g, '') || '§') > -1 ||
         x.ref.toLowerCase().indexOf(q) > -1;
     }).slice().reverse();
-    $('tickets-body').innerHTML = list.map(function (x) {
+    var LIMIT = 300;
+    $('tickets-more').hidden = list.length <= LIMIT;
+    $('tickets-more').textContent = 'מוצגים ' + LIMIT + ' הכרטיסים האחרונים מתוך ' + list.length.toLocaleString('he-IL') + ' — לחיפוש כרטיס מסוים השתמשו בתיבת החיפוש (ייצוא CSV כולל את כולם).';
+    $('tickets-body').innerHTML = list.slice(0, LIMIT).map(function (x) {
       var cp = x.method === 'קוד קופון';
       return '<tr><td><b style="color:var(--maroon)">#' + esc(x.ticketNum) + '</b></td><td style="white-space:nowrap">' + esc(x.date) + '</td><td><b>' + esc(x.ticketName) +
         '</b></td><td>' + esc(x.payerName) + '</td><td class="ltr">' + esc(x.phone) + '</td><td style="font-size:12px">' + esc(x.email || '-') +
@@ -165,6 +199,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.copy) { copyText(b.dataset.copy, b); return; }
     if (b.dataset.toggle) {
       b.disabled = true;
       api('adminToggleCoupon', { code: b.dataset.toggle }).then(load).catch(function (er) { alertBox(er.message); b.disabled = false; });

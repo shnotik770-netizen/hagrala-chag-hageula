@@ -6,6 +6,8 @@
   var PRICE = CFG.TICKET_PRICE || 25, MAX = CFG.MAX_TICKETS || 30;
   var NEDARIM_SRC = 'https://www.matara.pro/nedarimplus/iframe/v3/?language=he';
   var code = (new URLSearchParams(location.search).get('c') || '').trim().toUpperCase();
+  if (!code) { try { code = (sessionStorage.getItem('hagrala_quick_code') || '').toUpperCase(); } catch (e) {} }
+  var isAdmin = !!HG.token();
   var qty = 1, sending = false, couponOk = false;
   var used = 0, limit = null, sCount = 0, sPaid = 0;
 
@@ -200,16 +202,13 @@
   /* ---------------- אתחול ---------------- */
   function start() {
     $('dash').hidden = false;
-    if (!code) { $('owner').textContent = '—'; showError('חסר קוד קופון. היכנסו מטבלת הדיווח בממשק הניהול.'); $('submit').disabled = true; return; }
+    if (!code) { $('owner').textContent = '—'; showError('חסר קוד מורשה. היכנסו דרך אתר ההרשמה (הזנת הקוד) או מממשק הניהול.'); $('submit').disabled = true; return; }
     HG.api('checkCoupon', { code: code, qty: 1 }).then(function (res) {
       couponOk = true;
       $('owner').textContent = res.owner;
+      if (res.used != null) { used = res.used; limit = res.limit; renderUsage(); }
       document.title = 'רישום מהיר • ' + res.owner;
-    }).catch(function (e) { $('owner').textContent = '—'; showError(e.message); });
-    HG.api('adminData').then(function (res) {
-      var c = (res.coupons || []).filter(function (x) { return x.code === code; })[0];
-      if (c) { used = c.used; limit = c.limit; renderUsage(); }
-    }).catch(function () {});
+    }).catch(function (e) { $('owner').textContent = '—'; couponOk = false; showError(e.message); });
     $('payer-name').focus();
   }
 
@@ -238,6 +237,15 @@
       if (i > -1 && i < fields.length - 1) { e.preventDefault(); fields[i + 1].focus(); }
     });
     $('pay-close').onclick = closePayment;
-    HG.bindLogin(start);
+    if (isAdmin) {
+      HG.bindLogin(start);
+    } else {
+      // כניסה עם קוד מורשה בלבד (מאתר ההרשמה) — בלי סיסמת ניהול
+      $('login').hidden = true;
+      $('back-link').href = './';
+      $('back-link').textContent = 'חזרה לאתר ההרשמה';
+      document.querySelector('.site-header .logo').href = './';
+      start();
+    }
   });
 })();

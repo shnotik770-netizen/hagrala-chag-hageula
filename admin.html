@@ -34,10 +34,11 @@
         <div class="stat"><span>הזמנות ממתינות</span><b id="st-pending" style="color:#3b2a20">0</b></div>
       </div>
 
-      <div class="draw-links">
-        <a class="btn maroon" href="draw.html">🎁 ביצוע ההגרלה</a>
-        <a class="btn light" href="screen.html" target="_blank" rel="noopener">📺 מסך ההגרלה ↗</a>
-      </div>
+      <details class="card admin-card links-card" open>
+        <summary><h3>🔗 דפים פנימיים — מעבר והעתקת קישור</h3></summary>
+        <p class="lead">כל הדפים הפנימיים נכנסים באותה סיסמה של הניהול. אפשר להעתיק קישור ולשלוח לטלפון של מי שמפעיל את ההגרלה או למחשב של המקרן.</p>
+        <div id="links-body"></div>
+      </details>
 
       <div class="card admin-card reg-toggle">
         <div>
@@ -103,6 +104,7 @@
           <thead><tr><th>מס' כרטיס</th><th>תאריך</th><th>שם על הכרטיס</th><th>שם המשלם</th><th>טלפון</th><th>אימייל</th><th>אופן רישום</th><th>סכום</th><th></th></tr></thead>
           <tbody id="tickets-body"></tbody>
         </table></div>
+        <p class="lead" id="tickets-more" hidden style="margin:10px 0 0;text-align:center"></p>
       </div>
     </div>
   </div>

@@ -16,6 +16,29 @@
     $('stage').style.transform = 'translate(-50%, -50%) scale(' + s + ')';
   }
 
+  /* ---------------- קרני אור: מצוירות פעם אחת לתמונה ומסתובבות (חסכוני במעבד) ---------------- */
+  function rayImage(size, wedge, gap, color, fade) {
+    var c = document.createElement('canvas');
+    c.width = c.height = size;
+    var x = c.getContext('2d'), r = size / 2;
+    x.translate(r, r);
+    x.fillStyle = color;
+    for (var a = 0; a < 360; a += wedge + gap) {
+      x.beginPath(); x.moveTo(0, 0);
+      x.arc(0, 0, r, a * Math.PI / 180, (a + wedge) * Math.PI / 180);
+      x.closePath(); x.fill();
+    }
+    x.globalCompositeOperation = 'destination-in';
+    var g = x.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(fade, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(-r, -r, size, size);
+    return 'url(' + c.toDataURL('image/png') + ')';
+  }
+  function initRays() {
+    document.querySelector('.rays').style.backgroundImage = rayImage(800, 4, 11, 'rgba(246,221,153,.55)', .95);
+    document.querySelector('.burst').style.backgroundImage = rayImage(900, 6, 12, 'rgba(255,228,140,.7)', .6);
+  }
+
   /* ---------------- ניצוצות ברקע ---------------- */
   var spark = [];
   function initSparkles() {
@@ -190,46 +213,68 @@
   }
 
   /* ---------------- שמות רצים ---------------- */
-  var tk = { x: 0, w: 0, pendingHtml: null, key: '' };
+  // מציגים "חלון" של עד 80 שמות בכל סיבוב, ובסוף כל סיבוב עוברים לחלון הבא — כך גם עם אלפי משתתפים הפס קל
+  var tk = { x: 0, w: 0, names: [], pos: 0, ready: false };
+  var TK_WINDOW = 80;
   function tickerNames() {
     var seen = {}, out = [];
     participants.forEach(function (p) { if (p.t && !seen[p.t]) { seen[p.t] = 1; out.push(p.t); } });
     return out;
   }
   function buildTicker() {
-    var names = tickerNames();
+    tk.names = tickerNames();
     $('count').textContent = participants.length.toLocaleString('he-IL');
-    var key = names.join('|');
-    if (key === tk.key) return;
-    tk.key = key;
-    var base = '<span><em>✦</em> חג הגאולה י"ט-כ\' כסלו</span>' + names.map(function (n) { return '<span>• ' + esc(n) + '</span>'; }).join('');
-    var html = base;
+    if (!tk.ready) fillTicker();
+  }
+  function fillTicker() {
     var el = $('tk');
+    var names = tk.names;
+    var chunk = [];
+    if (names.length <= TK_WINDOW) chunk = names;
+    else {
+      for (var i = 0; i < TK_WINDOW; i++) chunk.push(names[(tk.pos + i) % names.length]);
+      tk.pos = (tk.pos + TK_WINDOW) % names.length;
+    }
+    var base = '<span><em>✦</em> חג הגאולה י"ט-כ\' כסלו</span>' + chunk.map(function (n) { return '<span>• ' + esc(n) + '</span>'; }).join('');
+    var html = base;
     el.innerHTML = html;
-    var trackW = el.parentNode.clientWidth || 1500;
-    var guard = 0;
+    var trackW = el.parentNode.clientWidth || 1500, guard = 0;
     while (el.scrollWidth < trackW && guard++ < 30) { html += base; el.innerHTML = html; }
-    var unit = el.scrollWidth;
-    var full = html + html;
-    if (!tk.w) { el.innerHTML = full; tk.w = unit; } else { tk.pendingHtml = full; tk.pendingW = unit; }
+    tk.w = el.scrollWidth;
+    // עותק שני של אותו קטע — כדי שהמעבר בסוף הסיבוב יהיה חלק
+    el.innerHTML = html + html;
+    tk.x = 0;
+    tk.ready = true;
   }
   function drawTicker(dt) {
-    var el = $('tk');
-    if (!tk.w) return;
+    if (!tk.ready || !tk.w) return;
     tk.x += 95 * dt;
     if (tk.x >= tk.w) {
-      tk.x -= tk.w;
-      if (tk.pendingHtml) { el.innerHTML = tk.pendingHtml; tk.w = tk.pendingW; tk.pendingHtml = null; tk.x = 0; }
+      if (tk.names.length > TK_WINDOW) fillTicker(); // החלון הבא של שמות
+      else tk.x -= tk.w;
     }
-    el.style.transform = 'translateX(' + tk.x.toFixed(1) + 'px)';
+    $('tk').style.transform = 'translateX(' + tk.x.toFixed(1) + 'px)';
   }
 
   /* ---------------- לולאת אנימציה ---------------- */
   var lastT = performance.now();
+  var perf = { start: 0, frames: 0, done: false };
+  function checkPerf(t) {
+    // אחרי 5 שניות: אם הקצב נמוך מ-35 פריימים לשנייה — עוברים למצב חסכוני (רקע סטטי)
+    if (perf.done) return;
+    if (!perf.start) { perf.start = t; return; }
+    perf.frames++;
+    if (t - perf.start > 5000) {
+      perf.done = true;
+      var fps = perf.frames * 1000 / (t - perf.start);
+      if (fps < 35 || /[?&]lite/.test(location.search)) document.body.classList.add('lite');
+    }
+  }
   function frame(t) {
     var dt = Math.min(.05, (t - lastT) / 1000);
     lastT = t;
-    drawSparkles(t);
+    checkPerf(t);
+    if (!document.body.classList.contains('lite')) drawSparkles(t);
     if (!$('board').hidden) drawCloud(dt);
     drawTicker(dt);
     drawConfetti(dt, t);
@@ -348,6 +393,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     fit();
     window.addEventListener('resize', fit);
+    initRays();
     initSparkles();
     slideTimer = setInterval(nextSlide, 9000);
     requestAnimationFrame(frame);

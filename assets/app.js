@@ -78,6 +78,11 @@
 
   /* ---------------- קופון ---------------- */
   function setCouponMsg(text, kind) {
+    var go = $('quick-go');
+    if (go) {
+      go.hidden = !(kind === 'ok' && state.coupon);
+      if (state.coupon) { try { sessionStorage.setItem('hagrala_quick_code', state.coupon.code); } catch (e) {} }
+    }
     var m = $('coupon-msg');
     m.textContent = text;
     m.className = 'msg' + (kind ? ' ' + kind : '');
