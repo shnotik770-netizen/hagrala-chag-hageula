@@ -393,3 +393,15 @@ tr:hover td { background: #fffaf0; }
 .admin-card h3 { margin: 0 0 4px; color: var(--maroon); font-size: 20px; }
 .admin-card .lead { margin: 0 0 14px; }
 @media (max-width: 800px) { .stats { grid-template-columns: 1fr 1fr; } .add-coupon { grid-template-columns: 1fr; } }
+
+/* סיכום לפי קוד קופון */
+.sum-bar { height: 12px; background: var(--cream-2); border-radius: 99px; overflow: hidden; }
+.sum-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--maroon)); border-radius: 99px; }
+.sum-table .big-n { font-size: 20px; color: var(--maroon); }
+.sum-table .cc-row td { background: #f4fbf6; }
+.sum-table .tot-row td { font-weight: 900; border-top: 2px solid var(--gold); }
+.quick-link { text-decoration: none; white-space: nowrap; display: inline-block; font-size: 13px; }
+.quick-pill { text-decoration: none; cursor: pointer; }
+.quick-pill:hover { filter: brightness(.95); outline: 2px solid var(--gold); }
+.draw-links { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 16px; }
+.draw-links .btn { text-decoration: none; font-size: 16px; padding: 12px 18px; }

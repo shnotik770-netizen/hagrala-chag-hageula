@@ -39,6 +39,7 @@ var SHEETS = {
   TICKETS: 'כרטיסים',
   ORDERS: 'הזמנות',
   COUPONS: 'מורשים',
+  GIFTS: 'מתנות',
   LOG: 'לוג'
 };
 
@@ -47,6 +48,7 @@ HEADERS[SHEETS.TICKETS] = ['מס\' כרטיס', 'תאריך', 'שם על הכר�
 HEADERS[SHEETS.ORDERS] = ['מס\' הזמנה', 'מזהה לקוח', 'נוצר', 'סטטוס', 'כמות', 'סכום', 'שם המשלם', 'טלפון', 'אימייל', 'ת"ז', 'שמות (JSON)', 'קופון', 'מזהה עסקה בנדרים', 'שולם בתאריך', 'כרטיסים', 'הערה'];
 HEADERS[SHEETS.COUPONS] = ['שם המורשה', 'קוד קופון', 'מגבלת כרטיסים', 'פעיל', 'נוצר'];
 HEADERS[SHEETS.LOG] = ['זמן', 'סוג', 'פרטים'];
+HEADERS[SHEETS.GIFTS] = ['מזהה', 'סדר', 'שם המתנה', 'פירוט', 'הגרלה נוספת', 'רשימת שמות (JSON)', 'מס\' כרטיס זוכה', 'שם הזוכה', 'זמן הזכייה'];
 
 // עמודות בלשונית הזמנות (מבוסס 1)
 var O = { ID: 1, CLIENT: 2, CREATED: 3, STATUS: 4, QTY: 5, AMOUNT: 6, NAME: 7, PHONE: 8, EMAIL: 9, ZEOUT: 10, NAMES: 11, COUPON: 12, TXID: 13, PAID_AT: 14, TICKETS: 15, NOTE: 16 };
@@ -81,6 +83,16 @@ function doPost(e) {
       case 'adminApproveOrder': requireAdmin_(body); return json_(adminApproveOrder_(body));
       case 'adminResendSms': requireAdmin_(body); return json_(adminResendSms_(body));
       case 'adminSetOpen': requireAdmin_(body); return json_(adminSetOpen_(body));
+      case 'drawData': requireAdmin_(body); return json_(drawData_(body));
+      case 'drawNames': requireAdmin_(body); return json_(drawNames_());
+      case 'giftSave': requireAdmin_(body); return json_(giftSave_(body));
+      case 'giftDelete': requireAdmin_(body); return json_(giftDelete_(body));
+      case 'giftMove': requireAdmin_(body); return json_(giftMove_(body));
+      case 'giftReset': requireAdmin_(body); return json_(giftReset_(body));
+      case 'extraCreate': requireAdmin_(body); return json_(extraCreate_(body));
+      case 'drawMode': requireAdmin_(body); return json_(drawMode_(body));
+      case 'drawStart': requireAdmin_(body); return json_(drawStart_(body));
+      case 'drawStop': requireAdmin_(body); return json_(drawStop_(body));
       default: return json_({ ok: false, error: 'פעולה לא מוכרת.' });
     }
   } catch (err) {
@@ -238,7 +250,7 @@ function validateCoupon_(code, qty) {
 }
 
 function checkCoupon_(body) {
-  requireOpen_();
+  if (!isAdmin_(body)) requireOpen_();
   var qty = Math.max(1, Math.min(CONFIG.MAX_TICKETS_PER_ORDER, parseInt(body.qty, 10) || 1));
   var c = validateCoupon_(body.code, qty);
   return { ok: true, owner: c.owner, code: c.code };
@@ -265,8 +277,13 @@ function readOrderInput_(body) {
   return { name: name, phone: phone, email: email, zeout: zeout, names: names };
 }
 
+function isAdmin_(body) {
+  var exp = body && body.token ? Number(prop_('sess_' + body.token)) : 0;
+  return !!exp && exp > Date.now();
+}
+
 function createOrder_(body) {
-  requireOpen_();
+  if (!isAdmin_(body)) requireOpen_(); // רישום מהיר מממשק הניהול עובד גם כשההרשמה באתר סגורה
   var input = readOrderInput_(body);
   var qty = input.names.length;
   var orderId = uuid_();     // סודי — נשלח לנדרים כ-Param2 ולא נחשף לדפדפן
@@ -636,4 +653,222 @@ function adminResendSms_(body) {
     }
   }
   throw userError_('ההזמנה לא נמצאה.');
+}
+
+/* ======================= ביצוע ההגרלה (מסך + שליטה) ======================= */
+// מתנות בלשונית "מתנות". מצב ההגרלה החי ב-Script property בשם DRAW_STATE.
+// מסך ההגרלה ודף הביצוע דוגמים את drawData כל כשנייה וחצי.
+
+var G = { ID: 1, ORDER: 2, NAME: 3, DETAILS: 4, EXTRA: 5, POOL: 6, WIN_NUM: 7, WIN_NAME: 8, WON_AT: 9 };
+
+function seedGifts_() {
+  var sh = sheet_(SHEETS.GIFTS);
+  if (sh.getLastRow() >= 2 || prop_('GIFTS_SEEDED')) return;
+  [['כרטיס טיסה לחצר הרבי בניו יורק', 'בשווי 770$'], ['שטר של דולר מהרבי', ''], ['ספרי בעל הגאולה', '']]
+    .forEach(function (g, i) { sh.appendRow([uuid_().slice(0, 10), i + 1, g[0], g[1], '', '', '', '', '']); });
+  PropertiesService.getScriptProperties().setProperty('GIFTS_SEEDED', 'yes');
+}
+
+function gifts_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('gifts_v1');
+  if (hit) return JSON.parse(hit);
+  seedGifts_();
+  var list = rows_(SHEETS.GIFTS).filter(function (r) { return r[G.ID - 1]; }).map(function (r) {
+    var pool = null;
+    try { pool = r[G.POOL - 1] ? JSON.parse(r[G.POOL - 1]) : null; } catch (e) { pool = null; }
+    return {
+      id: String(r[G.ID - 1]), order: Number(r[G.ORDER - 1]) || 0, name: String(r[G.NAME - 1]).replace(/^'/, ''),
+      details: String(r[G.DETAILS - 1]).replace(/^'/, ''), extra: String(r[G.EXTRA - 1]).replace(/^'/, ''), pool: pool,
+      winnerNum: r[G.WIN_NUM - 1] === '' ? '' : String(r[G.WIN_NUM - 1]), winnerName: String(r[G.WIN_NAME - 1]).replace(/^'/, ''),
+      wonAt: r[G.WON_AT - 1] instanceof Date ? r[G.WON_AT - 1].getTime() : (Number(r[G.WON_AT - 1]) || 0)
+    };
+  });
+  list.sort(function (a, b) { return a.order - b.order; });
+  cache.put('gifts_v1', JSON.stringify(list), 60);
+  return list;
+}
+
+function giftsChanged_() {
+  CacheService.getScriptCache().remove('gifts_v1');
+}
+
+function giftRow_(id) {
+  var sh = sheet_(SHEETS.GIFTS);
+  var last = sh.getLastRow();
+  if (last < 2 || !id) return null;
+  var ids = sh.getRange(2, 1, last - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(id)) return i + 2;
+  return null;
+}
+
+function findGift_(id) {
+  var list = gifts_();
+  for (var i = 0; i < list.length; i++) if (list[i].id === String(id)) return list[i];
+  return null;
+}
+
+function drawState_() {
+  try { return JSON.parse(prop_('DRAW_STATE')) || { mode: 'idle', v: 0 }; } catch (e) { return { mode: 'idle', v: 0 }; }
+}
+
+function setDrawState_(st) {
+  st.v = Date.now();
+  PropertiesService.getScriptProperties().setProperty('DRAW_STATE', JSON.stringify(st));
+  return st;
+}
+
+/** משתתפים: כל כרטיס = רשומה (מספר + שם). נשמר במטמון לדקה. */
+function participants_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('participants_v1');
+  if (hit) return JSON.parse(hit);
+  var list = rows_(SHEETS.TICKETS).filter(function (r) { return r[0]; }).map(function (r) {
+    return { n: String(r[0]), t: String(r[2]).replace(/^'/, '') };
+  });
+  try { cache.put('participants_v1', JSON.stringify(list), 60); } catch (e) { /* גדול מדי למטמון */ }
+  return list;
+}
+
+function drawData_(body) {
+  var st = drawState_();
+  var res = { ok: true, state: st, gifts: gifts_() };
+  return res;
+}
+
+function drawNames_() {
+  return { ok: true, participants: participants_() };
+}
+
+function giftSave_(body) {
+  var name = clean_(body.name, 80);
+  var details = clean_(body.details, 120);
+  if (!name) throw userError_('יש להזין את שם המתנה.');
+  var sh = sheet_(SHEETS.GIFTS);
+  if (body.id) {
+    var row = giftRow_(body.id);
+    if (!row) throw userError_('המתנה לא נמצאה.');
+    sh.getRange(row, G.NAME, 1, 2).setValues([[safeCell_(name), safeCell_(details)]]);
+  } else {
+    var max = gifts_().reduce(function (m, g) { return Math.max(m, g.order); }, 0);
+    sh.appendRow([uuid_().slice(0, 10), max + 1, safeCell_(name), safeCell_(details), safeCell_(clean_(body.extra, 60)), '', '', '', '']);
+  }
+  giftsChanged_();
+  return { ok: true, gifts: gifts_() };
+}
+
+function giftDelete_(body) {
+  var st = drawState_();
+  if (st.giftId === String(body.id) && st.mode === 'spinning') throw userError_('אי אפשר למחוק מתנה שמוגרלת כרגע.');
+  var row = giftRow_(body.id);
+  if (!row) throw userError_('המתנה לא נמצאה.');
+  sheet_(SHEETS.GIFTS).deleteRow(row);
+  giftsChanged_();
+  if (st.giftId === String(body.id)) setDrawState_({ mode: 'board' });
+  return { ok: true, gifts: gifts_() };
+}
+
+/** הזזה למעלה/למטה בתוך אותה קבוצה (התוכנית או אותה הגרלה נוספת). */
+function giftMove_(body) {
+  var list = gifts_();
+  var g = findGift_(body.id);
+  if (!g) throw userError_('המתנה לא נמצאה.');
+  var group = list.filter(function (x) { return x.extra === g.extra; });
+  var idx = group.indexOf(group.filter(function (x) { return x.id === g.id; })[0]);
+  var other = group[idx + (body.dir === 'up' ? -1 : 1)];
+  if (!other) return { ok: true, gifts: list };
+  var sh = sheet_(SHEETS.GIFTS);
+  sh.getRange(giftRow_(g.id), G.ORDER).setValue(other.order);
+  sh.getRange(giftRow_(other.id), G.ORDER).setValue(g.order);
+  giftsChanged_();
+  return { ok: true, gifts: gifts_() };
+}
+
+/** ביטול זכייה (למשל הזוכה לא נמצא באולם) — אפשר להגריל שוב. */
+function giftReset_(body) {
+  var g = findGift_(body.id);
+  if (!g) throw userError_('המתנה לא נמצאה.');
+  log_('draw_reset', g.name + ' — בוטלה זכייה של ' + g.winnerName + ' ' + g.winnerNum);
+  sheet_(SHEETS.GIFTS).getRange(giftRow_(g.id), G.WIN_NUM, 1, 3).setValues([['', '', '']]);
+  giftsChanged_();
+  var st = drawState_();
+  if (st.giftId === g.id) setDrawState_({ mode: 'board' });
+  return { ok: true, gifts: gifts_() };
+}
+
+/** הגרלה שלא לפי התוכנית: כותרת + מתנות + רשימת שמות משלה (ריק = כל המשתתפים). */
+function extraCreate_(body) {
+  var title = clean_(body.title, 60);
+  var giftNames = (Array.isArray(body.gifts) ? body.gifts : []).map(function (x) { return clean_(x, 80); }).filter(String);
+  var names = (Array.isArray(body.names) ? body.names : []).map(function (x) { return clean_(x, 60); }).filter(String).slice(0, 1000);
+  if (!title) throw userError_('יש לתת שם להגרלה הנוספת.');
+  if (!giftNames.length) throw userError_('יש להזין לפחות מתנה אחת.');
+  if (names.length === 1) throw userError_('ברשימת השמות צריכים להיות לפחות 2 שמות (או להשאיר ריק = כל המשתתפים).');
+  if (gifts_().some(function (g) { return g.extra === title; })) throw userError_('כבר קיימת הגרלה נוספת בשם הזה.');
+  var max = gifts_().reduce(function (m, g) { return Math.max(m, g.order); }, 0);
+  var pool = names.length ? JSON.stringify(names) : '';
+  var rows = giftNames.map(function (n, i) { return [uuid_().slice(0, 10), max + 1 + i, safeCell_(n), '', safeCell_(title), pool, '', '', '']; });
+  var sh = sheet_(SHEETS.GIFTS);
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  giftsChanged_();
+  return { ok: true, gifts: gifts_() };
+}
+
+/** מצב המסך: idle = ברוכים הבאים, board = לוח ההגרלה והזוכים. */
+function drawMode_(body) {
+  var mode = body.mode === 'board' ? 'board' : 'idle';
+  return { ok: true, state: setDrawState_({ mode: mode }) };
+}
+
+function drawStart_(body) {
+  var g = findGift_(body.id);
+  if (!g) throw userError_('המתנה לא נמצאה.');
+  if (g.winnerName) throw userError_('במתנה הזאת כבר נבחר זוכה.');
+  if (!candidates_(g).length) throw userError_('אין משתתפים שעוד לא זכו להגרלה הזאת.');
+  return { ok: true, state: setDrawState_({ mode: 'spinning', giftId: g.id }) };
+}
+
+/** רשימת המועמדים למתנה: מי שעוד לא זכה (כרטיס זוכה לא משתתף שוב; ברשימה נוספת — שם שכבר זכה בה). */
+function candidates_(g) {
+  var all = gifts_();
+  if (g.pool && g.pool.length) {
+    var won = {};
+    all.forEach(function (x) { if (x.extra === g.extra && x.winnerName) won[x.winnerName] = (won[x.winnerName] || 0) + 1; });
+    return g.pool.filter(function (n) {
+      if (won[n]) { won[n]--; return false; }
+      return true;
+    }).map(function (n) { return { n: '', t: n }; });
+  }
+  var wonNums = {};
+  all.forEach(function (x) { if (x.winnerNum) wonNums[x.winnerNum] = true; });
+  CacheService.getScriptCache().remove('participants_v1');
+  return participants_().filter(function (p) { return !wonNums[p.n]; });
+}
+
+function drawStop_(body) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    giftsChanged_();
+    var g = findGift_(body.id);
+    if (!g) throw userError_('המתנה לא נמצאה.');
+    if (g.winnerName) return { ok: true, state: drawState_(), already: true };
+    var c = candidates_(g);
+    if (!c.length) throw userError_('אין משתתפים שעוד לא זכו.');
+    var pick = c[Math.floor(secureRandom_() * c.length)];
+    var now = new Date();
+    sheet_(SHEETS.GIFTS).getRange(giftRow_(g.id), G.WIN_NUM, 1, 3).setValues([[pick.n, safeCell_(pick.t), now]]);
+    giftsChanged_();
+    log_('draw_win', g.name + ' (' + (g.extra || 'התוכנית') + '): ' + pick.t + ' ' + pick.n + ' מתוך ' + c.length);
+    var st = setDrawState_({ mode: 'result', giftId: g.id, winner: { n: pick.n, t: pick.t } });
+    return { ok: true, state: st, gifts: gifts_() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** מספר אקראי בטווח [0,1) מתוך UUID (אקראיות קריפטוגרפית של Java). */
+function secureRandom_() {
+  var hex = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+  return parseInt(hex, 16) / Math.pow(16, 12);
 }

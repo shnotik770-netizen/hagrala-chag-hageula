@@ -1,0 +1,358 @@
+/* מסך ההגרלה: ברוכים הבאים + שמות רצים, ובזמן הגרלה — ענן שמות, עצירה וחשיפת הזוכה */
+(function () {
+  'use strict';
+  var $ = HG.$, esc = HG.esc;
+  var POLL_MS = 1500;
+
+  var st = { mode: null, v: -1, giftId: null };
+  var gifts = [], giftsKey = '';
+  var participants = [], knownWinners = null;
+  var sawSpin = {};          // giftId → המסך הזה ראה את הערבוב (כדי להציג האטה דרמטית)
+  var revealing = false;
+
+  /* ---------------- התאמת הבמה למסך ---------------- */
+  function fit() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    $('stage').style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+  }
+
+  /* ---------------- ניצוצות ברקע ---------------- */
+  var spark = [];
+  function initSparkles() {
+    for (var i = 0; i < 70; i++) spark.push({ x: Math.random() * 1920, y: Math.random() * 1000, r: Math.random() * 2.2 + .6, p: Math.random() * 6.3, s: Math.random() * 1.5 + .5 });
+  }
+  function drawSparkles(t) {
+    var c = $('sparkles').getContext('2d');
+    c.clearRect(0, 0, 1920, 1080);
+    spark.forEach(function (d) {
+      var a = (Math.sin(t / 1000 * d.s + d.p) + 1) / 2;
+      c.globalAlpha = a * .8;
+      c.fillStyle = '#ffe8a8';
+      c.beginPath(); c.arc(d.x, d.y, d.r * (0.6 + a * .6), 0, 6.283); c.fill();
+    });
+    c.globalAlpha = 1;
+  }
+
+  /* ---------------- שקופיות ברוכים הבאים ---------------- */
+  var slideIdx = 0, slideTimer = null;
+  function nextSlide() {
+    var all = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+    var avail = all.filter(function (s) {
+      var k = s.dataset.slide;
+      if (k === 'winners') return gifts.some(function (g) { return g.winnerName; });
+      if (k === 'gifts') return gifts.some(function (g) { return !g.extra; });
+      return true;
+    });
+    slideIdx = (slideIdx + 1) % avail.length;
+    all.forEach(function (s) { s.classList.toggle('on', s === avail[slideIdx]); });
+  }
+  function renderWelcomeLists() {
+    var plan = gifts.filter(function (g) { return !g.extra; }).slice(0, 5);
+    $('w-gifts').innerHTML = plan.map(function (g, i) {
+      return '<li><i>' + (i + 1) + '</i><div>' + esc(g.name) + (g.details ? '<small>' + esc(g.details) + '</small>' : '') + '</div></li>';
+    }).join('');
+    var won = gifts.filter(function (g) { return g.winnerName; }).sort(function (a, b) { return b.wonAt - a.wonAt; }).slice(0, 7);
+    $('w-winners').innerHTML = won.map(function (g) {
+      return '<li><b>' + esc(g.winnerName) + '</b><span>' + esc(g.name) + (g.extra ? ' • ' + esc(g.extra) : '') + '</span></li>';
+    }).join('');
+  }
+
+  /* ---------------- לוח המתנות והזוכים ---------------- */
+  function renderPanel() {
+    var fresh = [];
+    var winnersNow = {};
+    gifts.forEach(function (g) { if (g.winnerName) winnersNow[g.id] = g.winnerName + '|' + g.winnerNum; });
+    if (knownWinners) Object.keys(winnersNow).forEach(function (id) { if (knownWinners[id] !== winnersNow[id]) fresh.push(id); });
+    knownWinners = winnersNow;
+
+    $('panel').innerHTML = HG.groups(gifts).map(function (grp) {
+      return '<div class="pgroup">' + (grp.extra ? '<h3><em>הגרלה נוספת</em>' + esc(grp.title) + '</h3>' : '<h3>ההגרלה הגדולה</h3>') +
+        grp.items.map(function (g, i) {
+          var cls = 'pitem' + (g.winnerName ? ' won' : '') + (st.giftId === g.id && st.mode !== 'board' ? ' cur' : '') + (fresh.indexOf(g.id) > -1 ? ' fresh' : '');
+          return '<div class="' + cls + '" data-id="' + esc(g.id) + '"><div class="n">' + (g.winnerName ? '★' : (i + 1)) + '</div><div class="g"><b>' + esc(g.name) + '</b>' +
+            (g.details ? '<small>' + esc(g.details) + '</small>' : '') +
+            (g.winnerName ? '<span class="w">' + esc(g.winnerName) + (g.winnerNum ? '<i>כרטיס #' + esc(g.winnerNum) + '</i>' : '') + '</span>' :
+              (st.giftId === g.id && st.mode === 'spinning' ? '<span class="wait">מגרילים עכשיו…</span>' : '')) + '</div></div>';
+        }).join('') + '</div>';
+    }).join('');
+
+    var focus = document.querySelector('.pitem.cur') || (fresh.length && document.querySelector('.pitem[data-id="' + fresh[0] + '"]'));
+    if (!focus && st.mode === 'board') focus = document.querySelector('.pitem:not(.won)');
+    if (focus) {
+      var list = $('panel');
+      list.scrollTo({ top: Math.max(0, focus.offsetTop - list.clientHeight / 2 + focus.offsetHeight / 2), behavior: 'smooth' });
+    }
+  }
+
+  /* ---------------- ענן השמות ---------------- */
+  var chips = [], omega = .12, omegaTarget = .12, cloudPoolKey = '';
+  function poolFor(g) {
+    if (g && g.pool && g.pool.length) return g.pool.slice();
+    return participants.map(function (p) { return p.t; });
+  }
+  function buildCloud(names) {
+    var key = names.length + ':' + names.slice(0, 5).join(',');
+    if (key === cloudPoolKey && chips.length) return;
+    cloudPoolKey = key;
+    var cloud = $('cloud');
+    cloud.innerHTML = '';
+    chips = [];
+    var pick = HG.shuffle(names).slice(0, 84);
+    if (!pick.length) pick = ['חג הגאולה', 'י"ט כסלו', 'מרכז חב"ד עפולה'];
+    while (pick.length < 24) pick = pick.concat(pick);
+    pick.forEach(function (n, i) {
+      var el = document.createElement('div');
+      el.className = 'chip' + (i % 7 === 0 ? ' g' : '');
+      el.textContent = n;
+      cloud.appendChild(el);
+      var ring = i % 4;
+      chips.push({ el: el, a: (i / pick.length) * 6.283 * 3 + Math.random() * .6, rf: .42 + ring * .19 + Math.random() * .05, dy: (Math.random() - .5) * 150, w: 0 });
+    });
+    chips.forEach(function (c) { c.w = c.el.offsetWidth; });
+  }
+  function drawCloud(dt) {
+    omega += (omegaTarget - omega) * Math.min(1, dt * 1.8);
+    var cx = 620, cy = 330, RX = 560, RY = 230;
+    chips.forEach(function (c) {
+      c.a += omega * dt * (1.15 - c.rf * .3);
+      var s = Math.sin(c.a), depth = (s + 1) / 2;
+      var x = cx + Math.cos(c.a) * RX * c.rf - c.w / 2;
+      var y = cy + s * RY * c.rf + c.dy * (.6 + depth * .4) - 22;
+      var sc = .62 + depth * .55;
+      c.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';
+      c.el.style.opacity = (.3 + depth * .7).toFixed(2);
+      c.el.style.zIndex = (depth * 100) | 0;
+    });
+  }
+
+  /* ---------------- תצוגת שם מתחלף (סלוט) ---------------- */
+  var slotTimer = null, slotNames = [];
+  function slotSpin(names) {
+    slotNames = names.length ? names : ['…'];
+    $('slot').hidden = false;
+    clearTimeout(slotTimer);
+    (function loop() {
+      $('slot-name').textContent = slotNames[Math.floor(Math.random() * slotNames.length)];
+      slotTimer = setTimeout(loop, 75);
+    })();
+  }
+  function slotLand(winner, done) {
+    clearTimeout(slotTimer);
+    var delay = 75;
+    (function step() {
+      delay *= 1.13;
+      if (delay > 560) { $('slot-name').textContent = winner; setTimeout(done, 650); return; }
+      $('slot-name').textContent = slotNames[Math.floor(Math.random() * slotNames.length)];
+      slotTimer = setTimeout(step, delay);
+    })();
+  }
+  function slotHide() { clearTimeout(slotTimer); $('slot').hidden = true; }
+
+  /* ---------------- חשיפת הזוכה ---------------- */
+  function showReveal(g, w, withConfetti) {
+    $('rv-gift').textContent = (g.extra ? g.extra + ' • ' : 'הזוכה ב') + g.name;
+    $('rv-name').textContent = w.t;
+    $('rv-num').textContent = w.n ? 'כרטיס #' + w.n : '';
+    var b = $('rv-name');
+    b.style.fontSize = '';
+    $('reveal').hidden = false;
+    // התאמת גודל לשם ארוך
+    var size = 128;
+    while (b.scrollWidth > 900 && size > 60) { size -= 6; b.style.fontSize = size + 'px'; }
+    $('cloud').style.opacity = '.12';
+    slotHide();
+    $('pill').textContent = '';
+    if (withConfetti) confetti();
+  }
+  function hideReveal() { $('reveal').hidden = true; $('cloud').style.opacity = ''; }
+
+  /* ---------------- קונפטי ---------------- */
+  var conf = [], confUntil = 0;
+  function confetti() {
+    var colors = ['#f6dd99', '#d4a64a', '#ffffff', '#9c1a2c', '#ffd34d', '#1d3d8f'];
+    for (var i = 0; i < 260; i++) {
+      conf.push({ x: 960 + (Math.random() - .5) * 400, y: 420 + (Math.random() - .5) * 120, vx: (Math.random() - .5) * 1500, vy: -Math.random() * 1300 - 300,
+        r: Math.random() * 6.28, vr: (Math.random() - .5) * 12, w: Math.random() * 14 + 8, h: Math.random() * 8 + 6, c: colors[i % colors.length] });
+    }
+    confUntil = performance.now() + 7000;
+  }
+  function drawConfetti(dt, t) {
+    var c = $('confetti').getContext('2d');
+    c.clearRect(0, 0, 1920, 1080);
+    if (!conf.length) return;
+    conf.forEach(function (p) {
+      p.vy += 1500 * dt; p.vx *= (1 - dt * .9); p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      if (p.vy > 260) p.vy = 260 + Math.sin(t / 300 + p.r) * 40;
+      c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = p.c; c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r))); c.restore();
+    });
+    conf = conf.filter(function (p) { return p.y < 1120; });
+    if (t > confUntil && !conf.length) c.clearRect(0, 0, 1920, 1080);
+  }
+
+  /* ---------------- שמות רצים ---------------- */
+  var tk = { x: 0, w: 0, pendingHtml: null, key: '' };
+  function tickerNames() {
+    var seen = {}, out = [];
+    participants.forEach(function (p) { if (p.t && !seen[p.t]) { seen[p.t] = 1; out.push(p.t); } });
+    return out;
+  }
+  function buildTicker() {
+    var names = tickerNames();
+    $('count').textContent = participants.length.toLocaleString('he-IL');
+    var key = names.join('|');
+    if (key === tk.key) return;
+    tk.key = key;
+    var base = '<span><em>✦</em> חג הגאולה י"ט-כ\' כסלו</span>' + names.map(function (n) { return '<span>• ' + esc(n) + '</span>'; }).join('');
+    var html = base;
+    var el = $('tk');
+    el.innerHTML = html;
+    var trackW = el.parentNode.clientWidth || 1500;
+    var guard = 0;
+    while (el.scrollWidth < trackW && guard++ < 30) { html += base; el.innerHTML = html; }
+    var unit = el.scrollWidth;
+    var full = html + html;
+    if (!tk.w) { el.innerHTML = full; tk.w = unit; } else { tk.pendingHtml = full; tk.pendingW = unit; }
+  }
+  function drawTicker(dt) {
+    var el = $('tk');
+    if (!tk.w) return;
+    tk.x += 95 * dt;
+    if (tk.x >= tk.w) {
+      tk.x -= tk.w;
+      if (tk.pendingHtml) { el.innerHTML = tk.pendingHtml; tk.w = tk.pendingW; tk.pendingHtml = null; tk.x = 0; }
+    }
+    el.style.transform = 'translateX(' + tk.x.toFixed(1) + 'px)';
+  }
+
+  /* ---------------- לולאת אנימציה ---------------- */
+  var lastT = performance.now();
+  function frame(t) {
+    var dt = Math.min(.05, (t - lastT) / 1000);
+    lastT = t;
+    drawSparkles(t);
+    if (!$('board').hidden) drawCloud(dt);
+    drawTicker(dt);
+    drawConfetti(dt, t);
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------------- סנכרון מול השרת ---------------- */
+  function findGift(id) { for (var i = 0; i < gifts.length; i++) if (gifts[i].id === id) return gifts[i]; return null; }
+
+  function applyState(s) {
+    var changed = s.v !== st.v;
+    var prev = st;
+    st = s;
+    if (!changed) return;
+
+    if (s.mode === 'idle') {
+      $('welcome').hidden = false; $('board').hidden = true;
+      hideReveal(); slotHide();
+      return;
+    }
+    $('welcome').hidden = true; $('board').hidden = false;
+    var g = findGift(s.giftId);
+
+    if (s.mode === 'board' || !g) {
+      revealing = false;
+      hideReveal(); slotHide();
+      var next = gifts.filter(function (x) { return !x.winnerName; })[0];
+      $('now-k').textContent = next ? 'המתנה הבאה' : 'ההגרלה הסתיימה';
+      $('now-gift').textContent = next ? next.name : 'מזל טוב לכל הזוכים!';
+      $('now-d').textContent = next ? (next.extra ? 'הגרלה נוספת • ' + next.extra : next.details) : '';
+      buildCloud(poolFor(next));
+      omegaTarget = .12;
+      $('cloud').classList.remove('spin');
+      $('pill').textContent = '';
+      return;
+    }
+
+    $('now-k').textContent = g.extra ? 'הגרלה נוספת • ' + g.extra : 'מגרילים כעת';
+    $('now-gift').textContent = g.name;
+    $('now-d').textContent = g.details || '';
+
+    if (s.mode === 'spinning') {
+      revealing = false;
+      hideReveal();
+      sawSpin[g.id] = true;
+      var names = poolFor(g);
+      buildCloud(names);
+      omegaTarget = 2.8;
+      $('cloud').classList.add('spin');
+      slotSpin(names);
+      $('pill').textContent = 'מערבבים… מי יזכה?';
+      $('pill').className = 'status-pill blink';
+      return;
+    }
+
+    if (s.mode === 'result' && s.winner) {
+      var w = s.winner;
+      if (sawSpin[g.id] && prev.mode === 'spinning' && prev.giftId === g.id) {
+        revealing = true;
+        $('pill').textContent = 'בוחרים…';
+        omegaTarget = .5;
+        slotLand(w.t, function () {
+          revealing = false;
+          if (st.v === s.v) { $('cloud').classList.remove('spin'); showReveal(g, w, true); }
+        });
+      } else {
+        $('cloud').classList.remove('spin');
+        showReveal(g, w, false);
+      }
+    }
+  }
+
+  function poll() {
+    HG.api('drawData').then(function (res) {
+      var key = JSON.stringify(res.gifts);
+      var giftsChanged = key !== giftsKey;
+      gifts = res.gifts;
+      giftsKey = key;
+      var before = st.v;
+      applyState(res.state);
+      // הזוכה החדש נכנס לרשימה רק אחרי החשיפה
+      if (giftsChanged || before !== st.v) {
+        if (revealing) setTimeout(function () { renderPanel(); renderWelcomeLists(); }, 3600);
+        else { renderPanel(); renderWelcomeLists(); }
+      }
+    }).catch(function () {}).finally(function () { setTimeout(poll, POLL_MS); });
+  }
+
+  function loadNames() {
+    HG.api('drawNames').then(function (res) {
+      participants = res.participants || [];
+      buildTicker();
+      if (!$('board').hidden && st.mode === 'board') {
+        var next = gifts.filter(function (x) { return !x.winnerName; })[0];
+        buildCloud(poolFor(next));
+      }
+    }).catch(function () {}).finally(function () { setTimeout(loadNames, 60000); });
+  }
+
+  function keepAwake() {
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
+  }
+
+  function start() {
+    keepAwake();
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) keepAwake(); });
+    loadNames();
+    poll();
+  }
+
+  function toggleFs() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    fit();
+    window.addEventListener('resize', fit);
+    initSparkles();
+    slideTimer = setInterval(nextSlide, 9000);
+    requestAnimationFrame(frame);
+    $('fs').onclick = toggleFs;
+    $('stage').addEventListener('dblclick', toggleFs);
+    HG.bindLogin(start);
+  });
+})();

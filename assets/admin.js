@@ -86,7 +86,32 @@
         '<td><button class="btn light" data-toggle="' + esc(c.code) + '">' + (c.active ? 'השהה' : 'הפעל') + '</button></td></tr>';
     }).join('') || '<tr><td colspan="6">אין עדיין קודים.</td></tr>';
 
+    renderSummary();
     renderTickets();
+  }
+
+  function renderSummary() {
+    var by = {}, cc = { tickets: 0, orders: {}, amount: 0 };
+    data.tickets.forEach(function (x) {
+      if (x.method === 'קוד קופון') {
+        var k = String(x.ref).toUpperCase();
+        by[k] = by[k] || { tickets: 0, orders: {} };
+        by[k].tickets++; by[k].orders[x.order] = 1;
+      } else { cc.tickets++; cc.orders[x.order] = 1; cc.amount += x.amount || 0; }
+    });
+    var max = Math.max(1, cc.tickets);
+    data.coupons.forEach(function (c) { max = Math.max(max, (by[c.code] || {}).tickets || 0); });
+    function bar(n) { return '<div class="sum-bar"><i style="width:' + Math.round(n / max * 100) + '%"></i></div>'; }
+    var rows = data.coupons.slice().sort(function (a, b) { return ((by[b.code] || {}).tickets || 0) - ((by[a.code] || {}).tickets || 0); }).map(function (c) {
+      var s = by[c.code] || { tickets: 0, orders: {} };
+      return '<tr><td><b>' + esc(c.owner) + '</b>' + (c.active ? '' : ' <span class="pill off">מושהה</span>') + '</td><td><b class="big-n">' + s.tickets + '</b></td><td>' + Object.keys(s.orders).length +
+        '</td><td>' + (c.limit ? s.tickets + ' / ' + esc(c.limit) : '—') + '</td><td>' + bar(s.tickets) + '</td>' +
+        '<td><a class="btn maroon quick-link" href="quick.html?c=' + encodeURIComponent(c.code) + '">⚡ רישום מהיר</a></td></tr>';
+    });
+    rows.push('<tr class="cc-row"><td><b>💳 אשראי</b> <span style="color:var(--muted);font-size:13px">' + cc.amount.toLocaleString('he-IL') + ' ₪</span></td><td><b class="big-n">' + cc.tickets +
+      '</b></td><td>' + Object.keys(cc.orders).length + '</td><td>—</td><td>' + bar(cc.tickets) + '</td><td></td></tr>');
+    rows.push('<tr class="tot-row"><td>סה"כ</td><td><b class="big-n">' + data.tickets.length + '</b></td><td colspan="4"></td></tr>');
+    $('summary-body').innerHTML = rows.join('');
   }
 
   function renderOpen(open) {
@@ -119,7 +144,8 @@
       var cp = x.method === 'קוד קופון';
       return '<tr><td><b style="color:var(--maroon)">#' + esc(x.ticketNum) + '</b></td><td style="white-space:nowrap">' + esc(x.date) + '</td><td><b>' + esc(x.ticketName) +
         '</b></td><td>' + esc(x.payerName) + '</td><td class="ltr">' + esc(x.phone) + '</td><td style="font-size:12px">' + esc(x.email || '-') +
-        '</td><td><span class="pill ' + (cp ? 'cp' : 'cc') + '">' + esc(cp ? (owners[String(x.ref).toUpperCase()] || 'קוד מורשה') : 'אשראי') + '</span></td><td>' + esc(x.amount) + ' ₪</td>' +
+        '</td><td>' + (cp ? '<a class="pill cp quick-pill" title="רישום מהיר בקוד הזה" href="quick.html?c=' + encodeURIComponent(String(x.ref).toUpperCase()) + '">' +
+          esc(owners[String(x.ref).toUpperCase()] || 'קוד מורשה') + ' ⚡</a>' : '<span class="pill cc">אשראי</span>') + '</td><td>' + esc(x.amount) + ' ₪</td>' +
         '<td><button class="btn light" style="padding:4px 8px;font-size:12px" data-sms="' + esc(x.order) + '" title="שליחת SMS חוזרת למזמין">SMS</button></td></tr>';
     }).join('') || '<tr><td colspan="9">אין עדיין כרטיסים.</td></tr>';
   }

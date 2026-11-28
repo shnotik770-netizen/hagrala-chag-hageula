@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>מסך ההגרלה</title>
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700;900&family=Heebo:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/screen.css">
+</head>
+<body>
+  <form id="login" class="screen-login" hidden>
+    <img src="assets/chabad-logo.png" alt="חב״ד" width="300" height="192">
+    <h2>מסך ההגרלה</h2>
+    <input type="password" id="pass" placeholder="סיסמה" autocomplete="current-password">
+    <div class="login-err" hidden></div>
+    <button>כניסה</button>
+  </form>
+
+  <div class="viewport">
+    <div class="stage" id="stage">
+      <div class="rays" aria-hidden="true"></div>
+      <div class="glow" aria-hidden="true"></div>
+      <canvas id="sparkles" width="1920" height="1080" aria-hidden="true"></canvas>
+
+      <header class="topbar">
+        <div class="brand"><img src="assets/chabad-logo.png" alt="" width="300" height="192"><div><b>מרכז חב"ד עפולה</b><span>התוועדות חג הגאולה • י"ט-כ' כסלו תשפ"ז</span></div></div>
+        <div class="bh">ב"ה</div>
+      </header>
+
+      <!-- ===== ברוכים הבאים ===== -->
+      <section class="scene" id="welcome">
+        <img class="portrait right" src="assets/alter-rebbe.webp" alt="" width="538" height="600">
+        <img class="portrait left" src="assets/rebbe.webp" alt="" width="563" height="555">
+        <div class="slides">
+          <div class="slide on" data-slide="hello">
+            <div class="kicker">מרכז חב"ד עפולה מתכבד לקבל את פניכם</div>
+            <h1 class="gold-text big">ברוכים הבאים</h1>
+            <div class="sub">להתוועדות המרכזית לרגל</div>
+            <div class="gold-text mid">חג הגאולה י"ט-כ' כסלו</div>
+            <div class="note">"מי ששמח בשמחתי — אוציאנו מן המיצר למרחב"</div>
+          </div>
+          <div class="slide" data-slide="gifts">
+            <div class="kicker">הערב בהתוועדות</div>
+            <h1 class="gold-text">הגרלת הענק</h1>
+            <ul class="gift-show" id="w-gifts"></ul>
+          </div>
+          <div class="slide" data-slide="guests">
+            <div class="kicker">בהשתתפות</div>
+            <div class="guest-row">
+              <figure><img src="assets/rav-segal.webp" alt="" width="660" height="506"><figcaption><b>הרה"ח ר' יצחק מאיר סגל</b><span>ר"מ בישיבת תורת אמת ורב בקהילת חב"ד רחביה ירושלים</span></figcaption></figure>
+              <figure><img src="assets/mendy-jerufi.webp" alt="" width="899" height="640"><figcaption><b>ר' מענדי ג'רופי ותזמורתו</b><span>מופע ניגונים מרגש לכבוד חג הגאולה</span></figcaption></figure>
+            </div>
+          </div>
+          <div class="slide" data-slide="qr">
+            <div class="qr-row">
+              <div class="qr-box"><img src="assets/qr-site.svg" alt="" width="132" height="132"></div>
+              <div>
+                <div class="kicker">עוד לא נרשמתם להגרלה?</div>
+                <h1 class="gold-text">סרקו והירשמו עכשיו</h1>
+                <div class="sub">כרטיס הגרלה • 25 ₪ • אפשר גם בכניסה לאולם</div>
+              </div>
+            </div>
+          </div>
+          <div class="slide" data-slide="winners">
+            <div class="kicker">מזל טוב!</div>
+            <h1 class="gold-text">הזוכים עד כה</h1>
+            <ul class="win-show" id="w-winners"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== לוח ההגרלה ===== -->
+      <section class="scene" id="board" hidden>
+        <aside class="panel">
+          <h2>המתנות והזוכים</h2>
+          <div class="panel-list" id="panel"></div>
+        </aside>
+        <div class="arena">
+          <div class="now" id="now"><small id="now-k">ההגרלה הגדולה</small><b id="now-gift">חג הגאולה</b><span id="now-d"></span></div>
+          <div class="cloud" id="cloud"></div>
+          <div class="slot" id="slot" hidden><span id="slot-name"></span></div>
+          <div class="status-pill" id="pill"></div>
+          <div class="reveal" id="reveal" hidden>
+            <div class="burst" aria-hidden="true"></div>
+            <div class="win-banner">יש זוכה!</div>
+            <div class="win-ticket">
+              <div class="wt-side"><img src="assets/chabad-logo.png" alt="" width="300" height="192"></div>
+              <div class="wt-main">
+                <small id="rv-gift"></small>
+                <b id="rv-name"></b>
+                <span id="rv-num"></span>
+              </div>
+            </div>
+            <div class="win-sub">מזל טוב!</div>
+          </div>
+        </div>
+      </section>
+
+      <canvas id="confetti" width="1920" height="1080" aria-hidden="true"></canvas>
+
+      <footer class="ticker" aria-hidden="true">
+        <div class="tk-label">משתתפים בהגרלה <b id="count">0</b></div>
+        <div class="tk-track"><div class="tk-move" id="tk"></div></div>
+      </footer>
+    </div>
+  </div>
+
+  <button class="fs-btn" id="fs" title="מסך מלא">⛶</button>
+
+  <script src="assets/config.js"></script>
+  <script src="assets/draw-common.js"></script>
+  <script src="assets/screen.js"></script>
+</body>
+</html>

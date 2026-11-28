@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>רישום מהיר</title>
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700;900&family=Heebo:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/draw.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo" href="admin.html"><img src="assets/chabad-logo.png" alt="חב״ד" width="300" height="192">
+        <span class="org"><b>רישום מהיר</b><span>מרכז חב"ד עפולה</span></span></a>
+      <nav class="nav"><a href="admin.html" class="site-link">חזרה לניהול</a></nav>
+    </div>
+  </header>
+
+  <div class="admin-wrap quick-wrap">
+    <form class="card" id="login" style="max-width:420px;margin:40px auto;text-align:center" hidden>
+      <div style="font-size:40px" aria-hidden="true">🔐</div>
+      <h2>כניסה</h2>
+      <div class="field"><input type="password" id="pass" placeholder="סיסמה" autocomplete="current-password" style="text-align:center"></div>
+      <div class="alert login-err" hidden style="margin-top:12px"></div>
+      <button class="cta" style="margin-top:14px;font-size:18px">כניסה</button>
+    </form>
+
+    <div id="dash" hidden>
+      <div class="quick-head">
+        <h2>⚡ רישום מהיר בקוד של <span class="owner" id="owner">…</span></h2>
+        <span class="lead" style="margin:0" id="owner-usage"></span>
+      </div>
+
+      <div class="quick-grid">
+        <form class="card" id="qform" novalidate>
+          <div class="grid2">
+            <div class="field"><label for="payer-name">שם המזמין *</label><input id="payer-name" autocomplete="off" placeholder="ישראל ישראלי"></div>
+            <div class="field"><label for="payer-phone">טלפון נייד *</label><input id="payer-phone" type="tel" inputmode="tel" autocomplete="off" placeholder="050-0000000"></div>
+            <div class="field"><label for="payer-email">אימייל</label><input id="payer-email" type="email" autocomplete="off" placeholder="אופציונלי"></div>
+            <div class="field"><label>כמה כרטיסים?</label>
+              <div class="stepper"><button type="button" id="qty-minus" aria-label="הפחתה">−</button><output id="qty">1</output><button type="button" id="qty-plus" class="plus" aria-label="הוספה">+</button></div>
+            </div>
+          </div>
+
+          <div class="step-h" style="margin-top:8px"><h3 style="margin:0;font-size:17px">על שם מי הכרטיסים?</h3><button type="button" class="link-btn" id="fill-all">שם המזמין לכולם</button></div>
+          <div class="names" id="names"></div>
+
+          <label class="pay-toggle" id="pay-toggle"><input type="checkbox" id="pay-cc"> 💳 ההזמנה הזאת בתשלום באשראי (25 ₪ לכרטיס) — לא בקוד</label>
+
+          <div class="alert" id="form-error" role="alert" hidden></div>
+          <button type="submit" class="cta" id="submit"><span id="submit-text">רישום ללא חיוב</span></button>
+          <p class="hint" style="text-align:center;margin-top:8px">אחרי כל רישום הטופס מתנקה ואפשר להמשיך מיד לבא בתור. SMS ומייל נשלחים למזמין כרגיל.</p>
+        </form>
+
+        <aside class="card session-log">
+          <h3>נרשמו עכשיו</h3>
+          <div class="tot"><b id="s-count">0</b> כרטיסים בקוד • <b id="s-paid">0</b> באשראי</div>
+          <div id="log"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- תשלום: האייפרם המאובטח של נדרים פלוס -->
+  <div class="modal" id="pay-modal" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="pay-title">תשלום מאובטח • נדרים פלוס</h3>
+        <button type="button" id="pay-close" aria-label="סגירה">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="pay-sum"><span id="pay-for"></span><b id="pay-amount"></b></div>
+        <div class="loading" id="pay-loading"><div class="spinner"></div>טוען את דף התשלום המאובטח…</div>
+        <iframe id="NedarimFrame" title="דף תשלום נדרים פלוס" allow="payment"></iframe>
+        <div class="alert" id="pay-error" role="alert" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="assets/config.js"></script>
+  <script src="assets/draw-common.js"></script>
+  <script src="assets/quick.js"></script>
+</body>
+</html>

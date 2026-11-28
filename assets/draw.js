@@ -1,0 +1,194 @@
+/* דף ביצוע ההגרלה: שליטה במסך, רשימת המתנות, התחלה/עצירה, הגרלה נוספת */
+(function () {
+  'use strict';
+  var $ = HG.$, esc = HG.esc;
+  var state = { mode: 'idle', v: 0 }, gifts = [], participants = [];
+  var editingId = null, busy = false, pollTimer = null, rollTimer = null;
+
+  function toast(msg, err) {
+    var t = $('toast');
+    t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false;
+    clearTimeout(toast.tm); toast.tm = setTimeout(function () { t.hidden = true; }, err ? 5000 : 2600);
+  }
+  function fail(e) { toast(e.message, true); }
+  function findGift(id) { for (var i = 0; i < gifts.length; i++) if (gifts[i].id === id) return gifts[i]; return null; }
+
+  function apply(res) {
+    if (res.gifts) gifts = res.gifts;
+    if (res.state) state = res.state;
+    render();
+  }
+
+  function call(action, extra) {
+    busy = true;
+    return HG.api(action, extra).then(function (res) { apply(res); return res; }).finally(function () { busy = false; });
+  }
+
+  /* ---------------- תצוגה ---------------- */
+  function render() {
+    $('m-idle').classList.toggle('on', state.mode === 'idle');
+    $('m-board').classList.toggle('on', state.mode !== 'idle');
+    renderLive();
+    if (!editingId) renderGroups();
+  }
+
+  function poolOf(g) {
+    if (g && g.pool && g.pool.length) return g.pool;
+    return participants.map(function (p) { return p.t; });
+  }
+
+  function renderLive() {
+    var g = findGift(state.giftId);
+    var live = (state.mode === 'spinning' || state.mode === 'result') && g;
+    $('live').hidden = !live;
+    if (!live) { stopRoll(); return; }
+    $('live-k').textContent = g.extra ? 'הגרלה נוספת • ' + g.extra : 'מגרילים כעת';
+    $('live-gift').textContent = g.name;
+    if (state.mode === 'spinning') {
+      $('stop-btn').hidden = false;
+      $('live-win').hidden = true;
+      startRoll(poolOf(g));
+    } else {
+      stopRoll();
+      $('stop-btn').hidden = true;
+      $('roller').textContent = '';
+      $('live-win').hidden = false;
+      var w = state.winner || { t: g.winnerName, n: g.winnerNum };
+      $('lw-name').textContent = w.t || '';
+      $('lw-num').textContent = w.n ? 'כרטיס #' + w.n : '';
+    }
+  }
+
+  function startRoll(names) {
+    if (rollTimer) return;
+    names = names.length ? names : ['…'];
+    rollTimer = setInterval(function () { $('roller').textContent = names[Math.floor(Math.random() * names.length)]; }, 80);
+  }
+  function stopRoll() { clearInterval(rollTimer); rollTimer = null; }
+
+  function renderGroups() {
+    var spinning = state.mode === 'spinning';
+    $('groups').innerHTML = HG.groups(gifts).map(function (grp) {
+      var head = grp.extra
+        ? '<h4><em>הגרלה נוספת</em>' + esc(grp.title) + '<span class="pool">' + (grp.items[0].pool ? grp.items[0].pool.length + ' שמות ברשימה' : 'מכל המשתתפים') + '</span></h4>'
+        : '<h4>ההגרלה הגדולה (לפי התוכנית)</h4>';
+      return '<div class="grp">' + head + grp.items.map(function (g, i) {
+        var cur = state.giftId === g.id && state.mode !== 'board' && state.mode !== 'idle';
+        var tools = g.winnerName
+          ? '<button data-reset="' + esc(g.id) + '">ביטול זכייה</button>'
+          : '<button class="go" data-start="' + esc(g.id) + '"' + (spinning ? ' disabled' : '') + '>הגרל ▶</button>';
+        tools += '<button data-up="' + esc(g.id) + '" title="למעלה"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
+          '<button data-down="' + esc(g.id) + '" title="למטה"' + (i === grp.items.length - 1 ? ' disabled' : '') + '>▼</button>' +
+          '<button data-edit="' + esc(g.id) + '" title="עריכה">✎</button>' +
+          '<button data-del="' + esc(g.id) + '" title="מחיקה"' + (cur && spinning ? ' disabled' : '') + '>🗑</button>';
+        return '<div class="gift' + (g.winnerName ? ' won' : '') + (cur ? ' cur' : '') + '" data-id="' + esc(g.id) + '"><div class="num">' + (g.winnerName ? '★' : i + 1) + '</div>' +
+          '<div class="info"><b>' + esc(g.name) + '</b>' + (g.details ? '<small>' + esc(g.details) + '</small>' : '') +
+          (g.winnerName ? '<span class="w">🏆 ' + esc(g.winnerName) + (g.winnerNum ? ' • #' + esc(g.winnerNum) : '') + '</span>' : '') +
+          '</div><div class="tools">' + tools + '</div></div>';
+      }).join('') + '</div>';
+    }).join('') || '<p class="lead">אין עדיין מתנות.</p>';
+  }
+
+  function startEdit(id) {
+    var g = findGift(id);
+    var row = document.querySelector('.gift[data-id="' + id + '"]');
+    if (!g || !row) return;
+    editingId = id;
+    row.innerHTML = '<div class="gift-edit"><input id="e-name" maxlength="80" value="' + esc(g.name) + '"><input id="e-details" maxlength="120" placeholder="פירוט" value="' + esc(g.details) + '">' +
+      '<button class="btn maroon" data-save="' + esc(id) + '">שמירה</button><button class="btn light" data-cancel="1">ביטול</button></div>';
+    $('e-name').focus();
+  }
+
+  /* ---------------- פעולות ---------------- */
+  function startDraw(id) {
+    if (state.mode === 'spinning') return toast('יש הגרלה פעילה — עצרו אותה קודם.', true);
+    call('drawStart', { id: id }).then(function () { window.scrollTo({ top: 0, behavior: 'smooth' }); }).catch(fail);
+  }
+
+  function stopDraw() {
+    var b = $('stop-btn');
+    b.disabled = true;
+    b.textContent = 'בוחר זוכה…';
+    call('drawStop', { id: state.giftId }).catch(fail).finally(function () { b.disabled = false; b.textContent = '✋ עצור ובחר זוכה!'; });
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    var d = b.dataset;
+    if (d.mode) { call('drawMode', { mode: d.mode }).catch(fail); }
+    else if (d.start) startDraw(d.start);
+    else if (d.up || d.down) call('giftMove', { id: d.up || d.down, dir: d.up ? 'up' : 'down' }).catch(fail);
+    else if (d.edit) startEdit(d.edit);
+    else if (d.cancel) { editingId = null; renderGroups(); }
+    else if (d.save) {
+      b.disabled = true;
+      call('giftSave', { id: d.save, name: $('e-name').value, details: $('e-details').value })
+        .then(function () { editingId = null; renderGroups(); toast('נשמר'); }).catch(function (er) { b.disabled = false; fail(er); });
+    } else if (d.del) {
+      var g = findGift(d.del);
+      if (!g || !window.confirm('למחוק את "' + g.name + '"' + (g.winnerName ? ' (כולל הזוכה ' + g.winnerName + ')' : '') + '?')) return;
+      call('giftDelete', { id: d.del }).catch(fail);
+    } else if (d.reset) {
+      var g2 = findGift(d.reset);
+      if (!g2 || !window.confirm('לבטל את הזכייה של ' + g2.winnerName + ' ב"' + g2.name + '"? אחר כך אפשר להגריל אותה שוב.')) return;
+      call('giftReset', { id: d.reset }).catch(fail);
+    }
+  });
+
+  /* ---------------- סנכרון ---------------- */
+  function poll() {
+    clearTimeout(pollTimer);
+    if (busy) { pollTimer = setTimeout(poll, 800); return; }
+    HG.api('drawData').then(function (res) {
+      if (!busy) apply(res);
+      $('sync').className = 'sync ok';
+    }).catch(function () { $('sync').className = 'sync'; })
+      .finally(function () { pollTimer = setTimeout(poll, 2000); });
+  }
+
+  function loadNames() {
+    HG.api('drawNames').then(function (res) {
+      participants = res.participants || [];
+      $('part-count').textContent = participants.length + ' כרטיסים משתתפים';
+    }).catch(function () {});
+  }
+
+  function lines(id) { return $(id).value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(String); }
+
+  function start() {
+    $('dash').hidden = false;
+    loadNames();
+    setInterval(loadNames, 60000);
+    poll();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    $('stop-btn').onclick = stopDraw;
+    $('lw-next').onclick = function () { call('drawMode', { mode: 'board' }).catch(fail); };
+    $('lw-redo').onclick = function () {
+      var g = findGift(state.giftId);
+      if (!g || !window.confirm('לבטל את הזכייה של ' + (g.winnerName || '') + ' ולהגריל שוב את "' + g.name + '"?')) return;
+      call('giftReset', { id: g.id }).then(function () { return call('drawStart', { id: g.id }); }).catch(fail);
+    };
+    $('gift-add').addEventListener('submit', function (e) {
+      e.preventDefault();
+      call('giftSave', { name: $('g-name').value, details: $('g-details').value })
+        .then(function () { $('gift-add').reset(); toast('המתנה נוספה'); }).catch(fail);
+    });
+    $('x-names').addEventListener('input', function () {
+      var n = lines('x-names').length;
+      $('x-count').textContent = n ? n + ' שמות' : 'ריק = כל משתתפי ההגרלה';
+    });
+    $('extra-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var names = lines('x-names');
+      var giftsList = lines('x-gifts');
+      if (!giftsList.length) return toast('יש להזין לפחות מתנה אחת.', true);
+      call('extraCreate', { title: $('x-title').value, gifts: giftsList, names: names })
+        .then(function () { $('extra-form').reset(); $('x-count').textContent = ''; $('extra-card').open = false; toast('ההגרלה הנוספת נוצרה — היא מופיעה ברשימה'); })
+        .catch(fail);
+    });
+    HG.bindLogin(start);
+  });
+})();

@@ -13,7 +13,7 @@
     <div class="wrap">
       <a class="logo" href="./"><img src="assets/chabad-logo.png" alt="חב״ד — כל הלב לכל אחד" width="300" height="192">
         <span class="org"><b>מרכז חב"ד עפולה</b></span></a>
-      <nav class="nav"><a href="./" target="_blank" rel="noopener" class="site-link">מעבר לאתר ההרשמה ↗</a><a href="#" id="logout" hidden class="btn-buy">יציאה</a></nav>
+      <nav class="nav"><a href="draw.html" class="site-link">🎁 ביצוע ההגרלה</a><a href="screen.html" target="_blank" rel="noopener" class="site-link">📺 מסך ההגרלה</a><a href="./" target="_blank" rel="noopener" class="site-link">מעבר לאתר ההרשמה ↗</a><a href="#" id="logout" hidden class="btn-buy">יציאה</a></nav>
     </div>
   </header>
 
@@ -32,6 +32,11 @@
         <div class="stat"><span>הכנסות באשראי</span><b id="st-revenue" style="color:var(--ok)">0 ₪</b></div>
         <div class="stat"><span>כרטיסים בקוד מורשה</span><b id="st-coupon" style="color:#a46a00">0</b></div>
         <div class="stat"><span>הזמנות ממתינות</span><b id="st-pending" style="color:#3b2a20">0</b></div>
+      </div>
+
+      <div class="draw-links">
+        <a class="btn maroon" href="draw.html">🎁 ביצוע ההגרלה</a>
+        <a class="btn light" href="screen.html" target="_blank" rel="noopener">📺 מסך ההגרלה ↗</a>
       </div>
 
       <div class="card admin-card reg-toggle">
@@ -55,6 +60,15 @@
         <div class="table-wrap"><table>
           <thead><tr><th>נוצר</th><th>שם</th><th>טלפון</th><th>כמות</th><th>סכום</th><th>מזהה עסקה</th><th>הערה</th><th></th></tr></thead>
           <tbody id="pending-body"></tbody>
+        </table></div>
+      </div>
+
+      <div class="card admin-card">
+        <h3>📈 סיכום לפי קוד קופון</h3>
+        <p class="lead">כמה כרטיסים נרשמו בכל קוד. לחיצה על "רישום מהיר" פותחת מסך לרישום ברצף בקוד הזה.</p>
+        <div class="table-wrap"><table class="sum-table">
+          <thead><tr><th>אופן רישום</th><th>כרטיסים</th><th>הזמנות</th><th>מכסה</th><th style="width:30%"></th><th></th></tr></thead>
+          <tbody id="summary-body"></tbody>
         </table></div>
       </div>
 
