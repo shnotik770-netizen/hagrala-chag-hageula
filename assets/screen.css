@@ -28,7 +28,7 @@ img { display: block; }
 /* ---------- top bar ---------- */
 .topbar { position: absolute; top: 0; left: 0; right: 0; height: 120px; display: flex; align-items: center; justify-content: space-between; padding: 0 56px; z-index: 5; }
 .brand { display: flex; align-items: center; gap: 20px; }
-.brand img { width: 130px; height: auto; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45)); }
+.brand img { width: 170px; height: auto; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45)); }
 .brand b { display: block; font-size: 36px; font-weight: 900; color: var(--gold-l); line-height: 1.1; }
 .brand span { font-size: 22px; color: #f2d9c0; font-weight: 500; }
 .bh { font-family: var(--serif); font-size: 30px; color: var(--gold-l); font-weight: 700; }
