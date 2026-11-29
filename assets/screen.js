@@ -64,26 +64,56 @@
     var avail = all.filter(function (s) {
       var k = s.dataset.slide;
       if (k === 'winners') return gifts.some(function (g) { return g.winnerName; });
-      if (k === 'notes') return gifts.some(function (g) { return g.extra && g.note; });
-      if (k === 'gifts') return gifts.some(function (g) { return !g.extra; });
       return true;
     });
     slideIdx = (slideIdx + 1) % avail.length;
     all.forEach(function (s) { s.classList.toggle('on', s === avail[slideIdx]); });
+    // בשקופיות הפרסומונים — מסתירים את התמונות בצדדים כדי לתת מקום לריבועים
+    $('welcome').classList.toggle('wide', !!(avail[slideIdx] && avail[slideIdx].dataset.slide === 'promo'));
   }
   function renderWelcomeLists() {
-    var plan = gifts.filter(function (g) { return !g.extra; }).slice(0, 5);
-    $('w-gifts').innerHTML = plan.map(function (g, i) {
-      return '<li><i>' + (i + 1) + '</i><div>' + esc(g.name) + (g.details ? '<small>' + esc(g.details) + '</small>' : '') + '</div></li>';
-    }).join('');
-    var seenNote = {};
-    $('w-notes').innerHTML = gifts.filter(function (g) { if (!g.extra || !g.note || seenNote[g.extra]) return false; seenNote[g.extra] = 1; return true; }).slice(0, 3).map(function (g) {
-      return '<div class="note-card"><b>' + esc(g.extra) + '</b><span>' + esc(g.note) + '</span></div>';
-    }).join('');
+    renderPromos();
     var won = gifts.filter(function (g) { return g.winnerName && g.id !== hideWin; }).sort(function (a, b) { return b.wonAt - a.wonAt; }).slice(0, 7);
     $('w-winners').innerHTML = won.map(function (g) {
       return '<li><b>' + esc(g.winnerName) + '</b><span>' + esc(g.name) + (g.extra ? ' • ' + esc(g.extra) : '') + '</span></li>';
     }).join('');
+  }
+
+  /* ---------------- פרסומונים: ריבוע לכל קבוצת הגרלות (עד 3 בכל שקופית) ---------------- */
+  var promoKey = '';
+  function promoCard(grp) {
+    var items = grp.items.slice(0, 5).map(function (g) {
+      var w = g.winnerName && g.id !== hideWin;
+      return '<li' + (w ? ' class="done"' : '') + '><i>' + (w ? '★' : '🎁') + '</i><div>' + esc(g.name) +
+        (w ? '<small>זכה/תה: ' + esc(g.winnerName) + '</small>' : (g.details ? '<small>' + esc(g.details) + '</small>' : '')) + '</div></li>';
+    }).join('') + (grp.items.length > 5 ? '<li><i>…</i><div>ועוד ' + (grp.items.length - 5) + ' מתנות</div></li>' : '');
+    if (!grp.extra) {
+      return '<div class="promo-card main"><span class="pc-k">ההגרלה הגדולה</span><h3>הגרלת הענק</h3><ul>' + items + '</ul>' +
+        '<div class="pc-note"><div>🎟️ כרטיס הגרלה 25 ₪ — באתר ובכניסה לאולם</div></div></div>';
+    }
+    var note = grp.items[0].note;
+    return '<div class="promo-card"><span class="pc-k">הגרלה נוספת</span><h3>' + esc(grp.title) + '</h3><ul>' + items + '</ul>' +
+      (note ? '<div class="pc-note"><div>📢 ' + esc(note) + '</div></div>' : '') + '</div>';
+  }
+  function renderPromos() {
+    var groups = HG.groups(gifts);
+    var key = JSON.stringify(groups.map(function (g) { return [g.title, g.items.map(function (x) { return [x.name, x.details, x.note, x.id === hideWin ? '' : x.winnerName]; })]; }));
+    if (key === promoKey) return;
+    promoKey = key;
+    var box = document.querySelector('.slides');
+    var wasOn = document.querySelector('.slide.on[data-slide="promo"]');
+    Array.prototype.forEach.call(document.querySelectorAll('.slide[data-slide="promo"]'), function (el) { el.remove(); });
+    var anchor = document.querySelector('.slide[data-slide="guests"]');
+    for (var i = 0; i < groups.length; i += 3) {
+      var page = groups.slice(i, i + 3);
+      var el = document.createElement('div');
+      el.className = 'slide' + (wasOn && i === 0 ? ' on' : '');
+      el.dataset.slide = 'promo';
+      el.innerHTML = '<div class="kicker">' + (groups.length > 1 ? 'ההגרלות הערב' : 'הערב בהתוועדות') + '</div>' +
+        '<h1 class="gold-text promo-head">' + (i === 0 ? 'הגרלות חג הגאולה' : 'ועוד הגרלות') + '</h1>' +
+        '<div class="promo-grid">' + page.map(promoCard).join('') + '</div>';
+      box.insertBefore(el, anchor);
+    }
   }
 
   /* ---------------- לוח המתנות והזוכים ---------------- */
@@ -220,15 +250,17 @@
     if (t > confUntil && !conf.length) c.clearRect(0, 0, 1920, 1080);
   }
 
-  /* ---------------- שמות רצים (שני פסים) ---------------- */
+  /* ---------------- שמות רצים ---------------- */
+  // פס עליון: כל משתתפי ההגרלה הגדולה. פס אמצעי ופס תחתון: רשימות של הגרלות נוספות —
+  // כל פס מתחלף בין הרשימות בכל סיבוב (בלי להציג את אותה רשימה בשני הפסים). בזמן הגרלה — הפס האמצעי מראה את הרשימה שמגרילים.
   // כל פס מציג "חלון" של עד 80 שמות בכל סיבוב ועובר לחלון הבא — קל גם עם אלפי משתתפים.
-  // פס עליון: שמות של הגרלה נוספת עם רשימה משלה (אם יש). פס תחתון: כל משתתפי ההגרלה.
   var TK_WINDOW = 80;
   function makeTicker(moveEl, getSource) {
-    var t = { x: 0, w: 0, pos: 0, ready: false, srcKey: '' };
+    var t = { x: 0, w: 0, pos: 0, ready: false, srcKey: '', src: null };
     t.fill = function () {
-      var src = getSource();
-      if (!src) { t.ready = false; moveEl.innerHTML = ''; return; }
+      var src = getSource(t);
+      t.src = src;
+      if (!src) { t.ready = false; t.srcKey = ''; moveEl.innerHTML = ''; return; }
       if (src.key !== t.srcKey) { t.srcKey = src.key; t.pos = 0; }
       var names = src.names, chunk = [];
       if (names.length <= TK_WINDOW) chunk = names;
@@ -245,7 +277,7 @@
     t.step = function (dt) {
       if (!t.ready || !t.w) return;
       t.x += 95 * dt;
-      if (t.x >= t.w) t.fill(); // הסיבוב הבא (חלון השמות הבא / הגרלה נוספת אחרת)
+      if (t.x >= t.w) t.fill(); // הסיבוב הבא (חלון השמות הבא / רשימה אחרת)
       moveEl.style.transform = 'translateX(' + t.x.toFixed(1) + 'px)';
     };
     return t;
@@ -254,9 +286,9 @@
   function uniq(arr) { var seen = {}, out = []; arr.forEach(function (n) { if (n && !seen[n]) { seen[n] = 1; out.push(n); } }); return out; }
 
   var mainNames = [];
-  var tkMain, tkExtra, extraTurn = 0;
-  // מקורות לפס העליון: כל רשימת שמות של מתנה בהגרלה נוספת (מתנות עם אותה רשימה — מקור אחד).
-  // פס אחד בלבד שמתחלף בין הרשימות בכל סיבוב; בזמן הגרלה — הרשימה של המתנה שמגרילים.
+  var tkMain, tkA, tkB, extraTurn = 0;
+
+  // מקורות לפסים התחתונים: כל רשימת שמות של מתנה בהגרלה נוספת (מתנות עם אותה רשימה — מקור אחד)
   function extraSources() {
     var map = {}, out = [];
     gifts.forEach(function (g) {
@@ -269,43 +301,61 @@
     var open = out.filter(function (x) { return x.open; });
     return open.length ? open : out;
   }
-  function pickExtra() {
+  function asTickerSrc(src) {
+    var label = src.title + ' • ' + src.gifts.join(' / ');
+    return { key: src.key, head: src.note ? '📢 ' + src.note : label, names: uniq(src.pool), title: label, count: src.pool.length };
+  }
+  function pickFor(bar) {
     var list = extraSources();
     if (!list.length) return null;
-    var cur = findGift(st.giftId);
-    var src = cur ? list.filter(function (x) { return x.ids.indexOf(cur.id) > -1; })[0] : null;
-    if (!src) { src = list[extraTurn % list.length]; extraTurn++; }
-    var label = src.title + ' • ' + src.gifts.join(' / ');
-    return { key: src.key, head: src.note ? '📢 ' + src.note : label, names: uniq(src.pool), title: label, count: src.pool.length, srcKey: src.key };
-  }
-  var extraShown = null;
-  function syncExtraTicker() {
-    var has = extraSources().length > 0;
-    document.body.classList.toggle('two-tk', has);
-    $('tk2-bar').hidden = !has;
-    if (has) {
-      // אם רשימת השמות של ההגרלה המוצגת השתנתה (עריכה) — מרעננים את הפס מיד
-      var cur = extraShown && extraSources().filter(function (x) { return x.key === extraShown.srcKey; })[0];
-      if (!tkExtra.ready || !cur) tkExtra.fill();
+    var other = bar === tkA ? tkB : tkA;
+    var otherKey = other && other.ready ? other.srcKey : '';
+    if (bar === tkA) {
+      var cur = findGift(st.giftId);
+      var curSrc = cur && (st.mode === 'spinning' || st.mode === 'result') ? list.filter(function (x) { return x.ids.indexOf(cur.id) > -1; })[0] : null;
+      if (curSrc) return asTickerSrc(curSrc);
     }
-    if (!has) tkExtra.ready = false;
+    if (bar === tkB && list.length < 2) return null;
+    for (var i = 0; i < list.length; i++) {
+      var cand = list[(extraTurn + i) % list.length];
+      if (list.length === 1 || cand.key !== otherKey) { extraTurn = (extraTurn + i + 1) % list.length; return asTickerSrc(cand); }
+    }
+    return asTickerSrc(list[0]);
+  }
+  function labelBar(barEl, titleEl, countEl, t) {
+    barEl.hidden = !t.ready;
+    if (t.src) { titleEl.textContent = t.src.title; countEl.textContent = t.src.count; }
+  }
+  function updateTkh() {
+    var h = document.body.classList.contains('hide-names') ? 20 : ($('tickers').offsetHeight || 96);
+    $('stage').style.setProperty('--tkh', h + 'px');
+  }
+  function syncExtraTicker() {
+    var list = extraSources(), keys = list.map(function (x) { return x.key; });
+    if (!list.length) { tkA.ready = false; tkB.ready = false; }
+    else {
+      if (!tkA.ready || keys.indexOf(tkA.srcKey) < 0) tkA.fill();
+      if (list.length >= 2) { if (!tkB.ready || keys.indexOf(tkB.srcKey) < 0 || tkB.srcKey === tkA.srcKey) tkB.fill(); }
+      else tkB.ready = false;
+    }
+    labelBar($('tk2-bar'), $('tk2-title'), $('tk2-count'), tkA);
+    labelBar($('tk3-bar'), $('tk3-title'), $('tk3-count'), tkB);
+    updateTkh();
   }
   function buildTicker() {
     mainNames = uniq(participants.map(function (p) { return p.t; }));
     $('count').textContent = participants.length.toLocaleString('he-IL');
     if (!tkMain.ready) tkMain.fill();
+    updateTkh();
   }
   function initTickers() {
     tkMain = makeTicker($('tk'), function () {
-      return mainNames.length ? { key: 'main', head: 'חג הגאולה י"ט-כ\' כסלו', names: mainNames } : null;
+      return mainNames.length ? { key: 'main', head: 'ההגרלה הגדולה • חג הגאולה י"ט-כ\' כסלו', names: mainNames } : null;
     });
-    tkExtra = makeTicker($('tk2'), function () {
-      extraShown = pickExtra();
-      if (extraShown) { $('tk2-title').textContent = extraShown.title; $('tk2-count').textContent = extraShown.count; }
-      return extraShown;
-    });
+    tkA = makeTicker($('tk2'), function (t) { var r = pickFor(t); setTimeout(function () { labelBar($('tk2-bar'), $('tk2-title'), $('tk2-count'), tkA); updateTkh(); }); return r; });
+    tkB = makeTicker($('tk3'), function (t) { var r = pickFor(t); setTimeout(function () { labelBar($('tk3-bar'), $('tk3-title'), $('tk3-count'), tkB); updateTkh(); }); return r; });
   }
-  function drawTicker(dt) { tkMain.step(dt); tkExtra.step(dt); }
+  function drawTicker(dt) { tkMain.step(dt); tkA.step(dt); tkB.step(dt); }
 
   /* ---------------- לולאת אנימציה ---------------- */
   var lastT = performance.now();
@@ -374,7 +424,7 @@
       hideWin = g.id;
       hideReveal();
       sawSpin[g.id] = true;
-      if (g.extra && g.pool && g.pool.length && (!extraShown || extraShown.srcKey !== g.extra + '|' + JSON.stringify(g.pool) + '|' + (g.note || ''))) tkExtra.fill();
+      if (g.extra && g.pool && g.pool.length && tkA.srcKey !== g.extra + '|' + JSON.stringify(g.pool) + '|' + (g.note || '')) { tkA.fill(); if (tkB.srcKey === tkA.srcKey) tkB.fill(); syncExtraTicker(); }
       var names = poolFor(g);
       buildCloud(names);
       omegaTarget = 2.8;
@@ -413,7 +463,8 @@
       var hideNames = !!(res.settings && res.settings.showNames === false);
       var wasHidden = document.body.classList.contains('hide-names');
       document.body.classList.toggle('hide-names', hideNames);
-      if (wasHidden && !hideNames) { tkMain.fill(); if (extraSources().length) tkExtra.fill(); } // מדידה מחדש אחרי שהפסים חוזרים
+      if (wasHidden && !hideNames) { tkMain.fill(); tkA.ready = false; tkB.ready = false; syncExtraTicker(); } // מדידה מחדש אחרי שהפסים חוזרים
+      if (wasHidden !== hideNames) updateTkh();
       var key = JSON.stringify(res.gifts);
       var giftsChanged = key !== giftsKey;
       gifts = res.gifts;

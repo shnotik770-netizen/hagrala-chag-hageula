@@ -41,7 +41,7 @@ img { display: block; }
 }
 
 /* ---------- scenes ---------- */
-.scene { position: absolute; inset: 120px 0 96px 0; animation: fadeIn .7s ease both; }
+.scene { position: absolute; inset: 120px 0 var(--tkh, 96px) 0; animation: fadeIn .7s ease both; }
 @keyframes fadeIn { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
 
 /* welcome */
@@ -137,7 +137,8 @@ img { display: block; }
 @keyframes pop { from { opacity: 0; transform: scale(.4) rotate(-6deg); } }
 
 /* ---------- ticker ---------- */
-.ticker { position: absolute; bottom: 0; left: 0; right: 0; height: 96px; display: flex; align-items: stretch; z-index: 8;
+.tickers { position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; flex-direction: column; box-shadow: 0 -10px 30px rgba(0, 0, 0, .4); }
+.ticker { position: relative; height: 84px; display: flex; align-items: stretch;
   background: linear-gradient(180deg, #ffe39a, #e2ae45); box-shadow: 0 -10px 30px rgba(0, 0, 0, .4); color: var(--maroon-d); }
 .tk-label { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 0 36px; background: var(--maroon); color: var(--gold-l); font-size: 30px; font-weight: 900; }
 .tk-label b { background: var(--gold-l); color: var(--maroon-d); border-radius: 12px; padding: 0 14px; font-variant-numeric: tabular-nums; }
@@ -163,21 +164,18 @@ body:hover .fs-btn { opacity: 1; }
 .lite #sparkles { display: none; }
 
 /* פס שמות שני — הגרלה נוספת עם רשימה משלה */
-.ticker.tk2 { bottom: 96px; height: 66px; background: linear-gradient(180deg, #8f1426, #5b0715); color: #fff1cf; box-shadow: 0 -8px 20px rgba(0, 0, 0, .35); z-index: 7; }
-.tk2 .tk-label { background: linear-gradient(180deg, #ffe39a, #e2ae45); color: var(--maroon-d); font-size: 24px; }
-.tk2 .tk-label b { background: var(--maroon); color: var(--gold-l); }
-.tk2 .tk-move { font-size: 28px; }
-.tk2 .tk-move em { color: var(--gold-l); }
-.two-tk .scene { bottom: 162px; }
+.tkx .tk-label { background: linear-gradient(180deg, #ffe39a, #e2ae45); color: var(--maroon-d); font-size: 24px; }
+.tkx .tk-label b { background: var(--maroon); color: var(--gold-l); }
+.tkx .tk-move { font-size: 28px; }
+.tkx .tk-move em { color: var(--gold-l); }
 
 /* הסתרת מספר המשתתפים (מהגדרות דף הביצוע) */
 .hide-count .tk-label b { display: none; }
 
 /* הסתרת רשימת המשתתפים (פסי השמות) — מהגדרות דף הביצוע */
 .hide-names .ticker { display: none !important; }
-.hide-names .scene, .hide-names.two-tk .scene { bottom: 20px; }
-.tk2 .tk-label { max-width: 760px; white-space: nowrap; overflow: hidden; }
-.tk2 .tk-label span { overflow: hidden; text-overflow: ellipsis; }
+.tkx .tk-label { max-width: 760px; white-space: nowrap; overflow: hidden; }
+.tkx .tk-label span { overflow: hidden; text-overflow: ellipsis; }
 
 /* הודעות של הגרלות נוספות */
 .pnote { margin: -2px 6px 10px; background: #fff1c4; border: 2px dashed var(--gold); border-radius: 14px; padding: 8px 12px; font-size: 21px; font-weight: 800; color: var(--maroon-d); line-height: 1.3; }
@@ -185,3 +183,30 @@ body:hover .fs-btn { opacity: 1; }
 .note-card { background: rgba(255, 246, 220, .12); border: 3px solid var(--gold); border-radius: 26px; padding: 22px 34px; }
 .note-card b { display: block; font-family: var(--serif); font-size: 60px; color: var(--gold-l); line-height: 1.1; }
 .note-card span { display: block; font-size: 40px; font-weight: 800; color: #fff3d4; margin-top: 8px; line-height: 1.25; }
+
+/* פסים של הגרלות נוספות (אמצעי ותחתון) */
+.ticker.tkx { height: 60px; background: linear-gradient(180deg, #8f1426, #5b0715); color: #fff1cf; border-top: 2px solid rgba(246, 221, 153, .35); }
+.ticker.tkx2 { background: linear-gradient(180deg, #6e0f20, #45040f); }
+.tkx .tk-move { font-size: 26px; }
+.tkx .tk-label { font-size: 22px; }
+.hide-names .tickers { display: none !important; }
+
+/* פרסומונים על ההגרלות — ריבוע לכל קבוצה */
+#welcome.wide .portrait { opacity: 0; transform: translateY(40px); }
+.portrait { transition: opacity .8s, transform .8s; }
+#welcome.wide .slides { inset: 0 70px; }
+.slides { transition: inset .8s; }
+.promo-head { font-family: var(--serif); font-weight: 900; font-size: 64px; margin: 0 0 18px; }
+.promo-grid { display: flex; gap: 30px; justify-content: center; align-items: stretch; width: 100%; }
+.promo-card { flex: 1 1 0; max-width: 560px; background: linear-gradient(180deg, rgba(255, 250, 240, .97), rgba(244, 230, 200, .96)); color: #3a1608; border: 4px solid var(--gold); border-radius: 30px;
+  padding: 26px 30px 28px; text-align: right; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .7); display: flex; flex-direction: column; }
+.promo-card .pc-k { align-self: flex-start; font-size: 22px; font-weight: 900; color: var(--gold-l); background: var(--maroon); border-radius: 99px; padding: 3px 16px; }
+.promo-card h3 { font-family: var(--serif); font-size: 50px; line-height: 1.05; margin: 12px 0 14px; color: var(--maroon); }
+.promo-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.promo-card li { display: flex; gap: 12px; align-items: baseline; font-size: 30px; font-weight: 800; line-height: 1.2; }
+.promo-card li i { flex: 0 0 auto; font-style: normal; color: var(--gold-d); }
+.promo-card li small { display: block; font-size: 20px; color: #8a6a4c; font-weight: 600; }
+.promo-card li.done { color: #0f6a3d; }
+.promo-card .pc-note { margin-top: auto; padding-top: 16px; }
+.promo-card .pc-note div { background: #fff1c4; border: 2px dashed var(--gold); border-radius: 16px; padding: 10px 16px; font-size: 26px; font-weight: 900; color: var(--maroon-d); line-height: 1.25; }
+.promo-card.main { border-color: #e2ae45; box-shadow: 0 0 0 8px rgba(246, 221, 153, .25), 0 30px 60px -20px rgba(0, 0, 0, .7); }

@@ -33,11 +33,6 @@
             <div class="gold-text mid">חג הגאולה י"ט-כ' כסלו</div>
             <div class="note">"מי ששמח בשמחתי — אוציאנו מן המיצר למרחב"</div>
           </div>
-          <div class="slide" data-slide="gifts">
-            <div class="kicker">הערב בהתוועדות</div>
-            <h1 class="gold-text">הגרלת הענק</h1>
-            <ul class="gift-show" id="w-gifts"></ul>
-          </div>
           <div class="slide" data-slide="guests">
             <div class="kicker">בהשתתפות</div>
             <div class="guest-row">
@@ -54,10 +49,6 @@
                 <div class="sub">כרטיס הגרלה • 25 ₪ • אפשר גם בכניסה לאולם</div>
               </div>
             </div>
-          </div>
-          <div class="slide" data-slide="notes">
-            <div class="kicker">הגרלות נוספות הערב</div>
-            <div class="note-list" id="w-notes"></div>
           </div>
           <div class="slide" data-slide="winners">
             <div class="kicker">מזל טוב!</div>
@@ -96,14 +87,20 @@
 
       <canvas id="confetti" width="1920" height="1080" aria-hidden="true"></canvas>
 
-      <div class="ticker tk2" id="tk2-bar" aria-hidden="true" hidden>
-        <div class="tk-label"><span id="tk2-title"></span> <b id="tk2-count">0</b></div>
-        <div class="tk-track"><div class="tk-move" id="tk2"></div></div>
+      <div class="tickers" id="tickers" aria-hidden="true">
+        <div class="ticker tk-main">
+          <div class="tk-label">משתתפים בהגרלה <b id="count">0</b></div>
+          <div class="tk-track"><div class="tk-move" id="tk"></div></div>
+        </div>
+        <div class="ticker tkx" id="tk2-bar" hidden>
+          <div class="tk-label"><span id="tk2-title"></span> <b id="tk2-count">0</b></div>
+          <div class="tk-track"><div class="tk-move" id="tk2"></div></div>
+        </div>
+        <div class="ticker tkx tkx2" id="tk3-bar" hidden>
+          <div class="tk-label"><span id="tk3-title"></span> <b id="tk3-count">0</b></div>
+          <div class="tk-track"><div class="tk-move" id="tk3"></div></div>
+        </div>
       </div>
-      <footer class="ticker" aria-hidden="true">
-        <div class="tk-label">משתתפים בהגרלה <b id="count">0</b></div>
-        <div class="tk-track"><div class="tk-move" id="tk"></div></div>
-      </footer>
     </div>
   </div>
 
