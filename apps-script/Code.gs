@@ -48,7 +48,7 @@ HEADERS[SHEETS.TICKETS] = ['מס\' כרטיס', 'תאריך', 'שם על הכר�
 HEADERS[SHEETS.ORDERS] = ['מס\' הזמנה', 'מזהה לקוח', 'נוצר', 'סטטוס', 'כמות', 'סכום', 'שם המשלם', 'טלפון', 'אימייל', 'ת"ז', 'שמות (JSON)', 'קופון', 'מזהה עסקה בנדרים', 'שולם בתאריך', 'כרטיסים', 'הערה'];
 HEADERS[SHEETS.COUPONS] = ['שם המורשה', 'קוד קופון', 'מגבלת כרטיסים', 'פעיל', 'נוצר'];
 HEADERS[SHEETS.LOG] = ['זמן', 'סוג', 'פרטים'];
-HEADERS[SHEETS.GIFTS] = ['מזהה', 'סדר', 'שם המתנה', 'פירוט', 'הגרלה נוספת', 'רשימת שמות (JSON)', 'מס\' כרטיס זוכה', 'שם הזוכה', 'זמן הזכייה'];
+HEADERS[SHEETS.GIFTS] = ['מזהה', 'סדר', 'שם המתנה', 'פירוט', 'הגרלה נוספת', 'רשימת שמות (JSON)', 'מס\' כרטיס זוכה', 'שם הזוכה', 'זמן הזכייה', 'הודעה למסך'];
 
 // עמודות בלשונית הזמנות (מבוסס 1)
 var O = { ID: 1, CLIENT: 2, CREATED: 3, STATUS: 4, QTY: 5, AMOUNT: 6, NAME: 7, PHONE: 8, EMAIL: 9, ZEOUT: 10, NAMES: 11, COUPON: 12, TXID: 13, PAID_AT: 14, TICKETS: 15, NOTE: 16 };
@@ -665,7 +665,7 @@ function adminResendSms_(body) {
 // מתנות בלשונית "מתנות". מצב ההגרלה החי ב-Script property בשם DRAW_STATE.
 // מסך ההגרלה ודף הביצוע דוגמים את drawData כל כשנייה וחצי.
 
-var G = { ID: 1, ORDER: 2, NAME: 3, DETAILS: 4, EXTRA: 5, POOL: 6, WIN_NUM: 7, WIN_NAME: 8, WON_AT: 9 };
+var G = { ID: 1, ORDER: 2, NAME: 3, DETAILS: 4, EXTRA: 5, POOL: 6, WIN_NUM: 7, WIN_NAME: 8, WON_AT: 9, NOTE: 10 };
 
 function seedGifts_() {
   var sh = sheet_(SHEETS.GIFTS);
@@ -687,12 +687,18 @@ function gifts_() {
       id: String(r[G.ID - 1]), order: Number(r[G.ORDER - 1]) || 0, name: String(r[G.NAME - 1]).replace(/^'/, ''),
       details: String(r[G.DETAILS - 1]).replace(/^'/, ''), extra: String(r[G.EXTRA - 1]).replace(/^'/, ''), pool: pool,
       winnerNum: r[G.WIN_NUM - 1] === '' ? '' : String(r[G.WIN_NUM - 1]), winnerName: String(r[G.WIN_NAME - 1]).replace(/^'/, ''),
+      note: String(r[G.NOTE - 1] == null ? '' : r[G.NOTE - 1]).replace(/^'/, ''),
       wonAt: r[G.WON_AT - 1] instanceof Date ? r[G.WON_AT - 1].getTime() : (Number(r[G.WON_AT - 1]) || 0)
     };
   });
   list.sort(function (a, b) { return a.order - b.order; });
   cache.put('gifts_v1', JSON.stringify(list), 60);
   return list;
+}
+
+/** לשונית מתנות שנוצרה לפני שנוספה עמודת "הודעה למסך" — משלימים כותרת */
+function ensureNoteHeader_(sh) {
+  if (!sh.getRange(1, G.NOTE).getValue()) sh.getRange(1, G.NOTE).setValue('הודעה למסך').setFontWeight('bold');
 }
 
 function giftsChanged_() {
@@ -790,25 +796,39 @@ function drawNames_() {
   return { ok: true, participants: participants_() };
 }
 
+/** names: מערך שמות לרשימה של המתנה הזאת בלבד (בהגרלה נוספת). [] = כל כרטיסי ההגרלה. לא נשלח = בלי שינוי. */
+function poolCell_(names) {
+  var list = names.map(function (x) { return clean_(x, 60); }).filter(String).slice(0, 1000);
+  if (list.length === 1) throw userError_('ברשימת השמות צריכים להיות לפחות 2 שמות (או להשאיר ריק = כל כרטיסי ההגרלה).');
+  return list.length ? JSON.stringify(list) : '';
+}
+
 function giftSave_(body) {
   var name = clean_(body.name, 80);
   var details = clean_(body.details, 120);
   if (!name) throw userError_('יש להזין את שם המתנה.');
+  var hasNames = Array.isArray(body.names);
   var sh = sheet_(SHEETS.GIFTS);
   if (body.id) {
     var row = giftRow_(body.id);
     if (!row) throw userError_('המתנה לא נמצאה.');
+    var g = findGift_(body.id);
+    var st = drawState_();
+    if (hasNames && st.mode === 'spinning' && st.giftId === String(body.id)) throw userError_('אי אפשר לשנות את רשימת השמות בזמן שמגרילים אותה.');
     sh.getRange(row, G.NAME, 1, 2).setValues([[safeCell_(name), safeCell_(details)]]);
+    if (hasNames && g && g.extra) sh.getRange(row, G.POOL).setValue(poolCell_(body.names));
   } else {
     var all = gifts_();
-    var max = all.reduce(function (m, g) { return Math.max(m, g.order); }, 0);
-    var extra = clean_(body.extra, 60), pool = '';
+    var max = all.reduce(function (m, x) { return Math.max(m, x.order); }, 0);
+    var extra = clean_(body.extra, 60), pool = '', note = '';
     if (extra) {
-      var sib = all.filter(function (g) { return g.extra === extra; })[0];
+      var sib = all.filter(function (x) { return x.extra === extra; })[0];
       if (!sib) throw userError_('ההגרלה הנוספת לא נמצאה.');
-      pool = sib.pool && sib.pool.length ? JSON.stringify(sib.pool) : '';
+      pool = hasNames ? poolCell_(body.names) : (sib.pool && sib.pool.length ? JSON.stringify(sib.pool) : '');
+      note = sib.note || '';
     }
-    sh.appendRow([uuid_().slice(0, 10), max + 1, safeCell_(name), safeCell_(details), safeCell_(extra), pool, '', '', '']);
+    ensureNoteHeader_(sh);
+    sh.appendRow([uuid_().slice(0, 10), max + 1, safeCell_(name), safeCell_(details), safeCell_(extra), pool, '', '', '', safeCell_(note)]);
   }
   giftsChanged_();
   return { ok: true, gifts: gifts_() };
@@ -864,7 +884,9 @@ function extraCreate_(body) {
   if (gifts_().some(function (g) { return g.extra === title; })) throw userError_('כבר קיימת הגרלה נוספת בשם הזה.');
   var max = gifts_().reduce(function (m, g) { return Math.max(m, g.order); }, 0);
   var pool = names.length ? JSON.stringify(names) : '';
-  var rows = giftNames.map(function (n, i) { return [uuid_().slice(0, 10), max + 1 + i, safeCell_(n), '', safeCell_(title), pool, '', '', '']; });
+  var note = clean_(body.note, 200);
+  var rows = giftNames.map(function (n, i) { return [uuid_().slice(0, 10), max + 1 + i, safeCell_(n), '', safeCell_(title), pool, '', '', '', safeCell_(note)]; });
+  ensureNoteHeader_(sheet_(SHEETS.GIFTS));
   var sh = sheet_(SHEETS.GIFTS);
   sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
   giftsChanged_();
@@ -875,18 +897,24 @@ function extraCreate_(body) {
 function extraUpdate_(body) {
   var oldTitle = clean_(body.oldTitle, 60);
   var title = clean_(body.title, 60);
-  var names = (Array.isArray(body.names) ? body.names : []).map(function (x) { return clean_(x, 60); }).filter(String).slice(0, 1000);
+  var setPool = Array.isArray(body.names);
   if (!oldTitle || !title) throw userError_('יש לתת שם להגרלה הנוספת.');
-  if (names.length === 1) throw userError_('ברשימת השמות צריכים להיות לפחות 2 שמות (או לבחור "מכל כרטיסי ההגרלה").');
+  var pool = setPool ? poolCell_(body.names) : null;
   var list = gifts_();
   var mine = list.filter(function (g) { return g.extra === oldTitle; });
   if (!mine.length) throw userError_('ההגרלה הנוספת לא נמצאה.');
   if (title !== oldTitle && list.some(function (g) { return g.extra === title; })) throw userError_('כבר קיימת הגרלה נוספת בשם הזה.');
   var st = drawState_();
-  if (st.mode === 'spinning' && mine.some(function (g) { return g.id === st.giftId; })) throw userError_('אי אפשר לערוך בזמן שמגרילים בהגרלה הזאת.');
+  if (setPool && st.mode === 'spinning' && mine.some(function (g) { return g.id === st.giftId; })) throw userError_('אי אפשר לערוך בזמן שמגרילים בהגרלה הזאת.');
   var sh = sheet_(SHEETS.GIFTS);
-  var pool = names.length ? JSON.stringify(names) : '';
-  mine.forEach(function (g) { sh.getRange(giftRow_(g.id), G.EXTRA, 1, 2).setValues([[safeCell_(title), pool]]); });
+  var setNote = typeof body.note === 'string', note = setNote ? clean_(body.note, 200) : '';
+  if (setNote) ensureNoteHeader_(sh);
+  mine.forEach(function (g) {
+    var r = giftRow_(g.id);
+    sh.getRange(r, G.EXTRA).setValue(safeCell_(title));
+    if (setPool) sh.getRange(r, G.POOL).setValue(pool);
+    if (setNote) sh.getRange(r, G.NOTE).setValue(safeCell_(note));
+  });
   giftsChanged_();
   return { ok: true, gifts: gifts_() };
 }

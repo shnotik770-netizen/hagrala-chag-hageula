@@ -96,3 +96,13 @@
 .set-row span { font-size: 13px; color: var(--muted); }
 .seg.small { flex: 0 0 auto; }
 .seg.small button { font-size: 14px; padding: 8px 12px; flex: 0 0 auto; }
+.gift .info .gpool { display: block; color: var(--gold-d); font-weight: 700; font-size: 12.5px; }
+.gift-edit .pool-ed { flex: 1 1 100%; }
+.gift-edit .ge-btns { display: flex; gap: 6px; flex: 1 1 100%; }
+.pool-ed .src-choice { margin: 6px 0; }
+.pool-ed textarea { width: 100%; border: 1.5px solid #e2cfa8; border-radius: 10px; padding: 8px 10px; font: inherit; background: #fff; }
+.xe-all { display: flex; gap: 8px; align-items: center; font-weight: 700; cursor: pointer; margin: 6px 0; }
+.xe-all input { width: 18px; height: 18px; accent-color: var(--maroon); }
+.xedit .xa-name, .xedit .xa-details { width: 100%; border: 1.5px solid #e2cfa8; border-radius: 10px; padding: 8px 10px; font: inherit; background: #fff; }
+.xnote { background: #fff4d6; border: 1px dashed var(--gold); border-radius: 10px; padding: 6px 10px; margin: -2px 0 8px; font-weight: 700; color: var(--maroon-d); font-size: 14px; }
+.xedit .xe-note, #x-note { width: 100%; border: 1.5px solid #e2cfa8; border-radius: 10px; padding: 8px 10px; font: inherit; background: #fff; resize: vertical; }

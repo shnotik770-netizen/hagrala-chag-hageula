@@ -64,6 +64,7 @@
     var avail = all.filter(function (s) {
       var k = s.dataset.slide;
       if (k === 'winners') return gifts.some(function (g) { return g.winnerName; });
+      if (k === 'notes') return gifts.some(function (g) { return g.extra && g.note; });
       if (k === 'gifts') return gifts.some(function (g) { return !g.extra; });
       return true;
     });
@@ -74,6 +75,10 @@
     var plan = gifts.filter(function (g) { return !g.extra; }).slice(0, 5);
     $('w-gifts').innerHTML = plan.map(function (g, i) {
       return '<li><i>' + (i + 1) + '</i><div>' + esc(g.name) + (g.details ? '<small>' + esc(g.details) + '</small>' : '') + '</div></li>';
+    }).join('');
+    var seenNote = {};
+    $('w-notes').innerHTML = gifts.filter(function (g) { if (!g.extra || !g.note || seenNote[g.extra]) return false; seenNote[g.extra] = 1; return true; }).slice(0, 3).map(function (g) {
+      return '<div class="note-card"><b>' + esc(g.extra) + '</b><span>' + esc(g.note) + '</span></div>';
     }).join('');
     var won = gifts.filter(function (g) { return g.winnerName && g.id !== hideWin; }).sort(function (a, b) { return b.wonAt - a.wonAt; }).slice(0, 7);
     $('w-winners').innerHTML = won.map(function (g) {
@@ -91,7 +96,7 @@
     knownWinners = winnersNow;
 
     $('panel').innerHTML = HG.groups(gifts).map(function (grp) {
-      return '<div class="pgroup">' + (grp.extra ? '<h3><em>הגרלה נוספת</em>' + esc(grp.title) + '</h3>' : '<h3>ההגרלה הגדולה</h3>') +
+      return '<div class="pgroup">' + (grp.extra ? '<h3><em>הגרלה נוספת</em>' + esc(grp.title) + '</h3>' + (grp.items[0].note ? '<div class="pnote">📢 ' + esc(grp.items[0].note) + '</div>' : '') : '<h3>ההגרלה הגדולה</h3>') +
         grp.items.map(function (g, i) {
           var w = won(g);
           var cls = 'pitem' + (w ? ' won' : '') + (st.giftId === g.id && st.mode !== 'board' ? ' cur' : '') + (fresh.indexOf(g.id) > -1 ? ' fresh' : '');
@@ -250,16 +255,28 @@
 
   var mainNames = [];
   var tkMain, tkExtra, extraTurn = 0;
+  // מקורות לפס העליון: כל רשימת שמות של מתנה בהגרלה נוספת (מתנות עם אותה רשימה — מקור אחד).
+  // פס אחד בלבד שמתחלף בין הרשימות בכל סיבוב; בזמן הגרלה — הרשימה של המתנה שמגרילים.
   function extraSources() {
-    return HG.groups(gifts).filter(function (g) { return g.extra && g.items[0].pool && g.items[0].pool.length; });
+    var map = {}, out = [];
+    gifts.forEach(function (g) {
+      if (!g.extra || !g.pool || !g.pool.length) return;
+      var key = g.extra + '|' + JSON.stringify(g.pool) + '|' + (g.note || '');
+      if (!map[key]) { map[key] = { key: key, title: g.extra, note: g.note || '', gifts: [], pool: g.pool, open: false, ids: [] }; out.push(map[key]); }
+      map[key].gifts.push(g.name); map[key].ids.push(g.id);
+      if (!g.winnerName) map[key].open = true;
+    });
+    var open = out.filter(function (x) { return x.open; });
+    return open.length ? open : out;
   }
   function pickExtra() {
     var list = extraSources();
     if (!list.length) return null;
     var cur = findGift(st.giftId);
-    var grp = cur && cur.extra ? list.filter(function (g) { return g.title === cur.extra; })[0] : null;
-    if (!grp) { grp = list[extraTurn % list.length]; extraTurn++; }
-    return { key: grp.title + ':' + grp.items[0].pool.length, head: 'הגרלה נוספת • ' + grp.title, names: uniq(grp.items[0].pool), title: grp.title, count: grp.items[0].pool.length };
+    var src = cur ? list.filter(function (x) { return x.ids.indexOf(cur.id) > -1; })[0] : null;
+    if (!src) { src = list[extraTurn % list.length]; extraTurn++; }
+    var label = src.title + ' • ' + src.gifts.join(' / ');
+    return { key: src.key, head: src.note ? '📢 ' + src.note : label, names: uniq(src.pool), title: label, count: src.pool.length, srcKey: src.key };
   }
   var extraShown = null;
   function syncExtraTicker() {
@@ -268,8 +285,8 @@
     $('tk2-bar').hidden = !has;
     if (has) {
       // אם רשימת השמות של ההגרלה המוצגת השתנתה (עריכה) — מרעננים את הפס מיד
-      var cur = extraShown && extraSources().filter(function (g) { return g.title === extraShown.title; })[0];
-      if (!tkExtra.ready || !cur || cur.items[0].pool.length !== extraShown.count) tkExtra.fill();
+      var cur = extraShown && extraSources().filter(function (x) { return x.key === extraShown.srcKey; })[0];
+      if (!tkExtra.ready || !cur) tkExtra.fill();
     }
     if (!has) tkExtra.ready = false;
   }
@@ -357,7 +374,7 @@
       hideWin = g.id;
       hideReveal();
       sawSpin[g.id] = true;
-      if (g.extra && g.pool && g.pool.length && (!extraShown || extraShown.title !== g.extra)) tkExtra.fill();
+      if (g.extra && g.pool && g.pool.length && (!extraShown || extraShown.srcKey !== g.extra + '|' + JSON.stringify(g.pool) + '|' + (g.note || ''))) tkExtra.fill();
       var names = poolFor(g);
       buildCloud(names);
       omegaTarget = 2.8;

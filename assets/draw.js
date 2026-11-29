@@ -73,12 +73,20 @@
   }
   function stopRoll() { clearInterval(rollTimer); rollTimer = null; }
 
+  function poolLabel(items) {
+    var keys = items.map(function (g) { return JSON.stringify(g.pool || null); });
+    var same = keys.every(function (k) { return k === keys[0]; });
+    if (!same) return 'רשימת שמות לכל מתנה';
+    return items[0].pool ? 'מרשימה של ' + items[0].pool.length + ' שמות' : 'מכל כרטיסי ההגרלה';
+  }
+
   function renderGroups() {
     var spinning = state.mode === 'spinning';
     $('groups').innerHTML = HG.groups(gifts).map(function (grp) {
       var head = grp.extra
-        ? '<h4 class="xhead"><em>הגרלה נוספת</em>' + esc(grp.title) + '<span class="pool">' + (grp.items[0].pool ? 'מרשימה של ' + grp.items[0].pool.length + ' שמות' : 'מכל כרטיסי ההגרלה') + '</span>' +
+        ? '<h4 class="xhead"><em>הגרלה נוספת</em>' + esc(grp.title) + '<span class="pool">' + poolLabel(grp.items) + '</span>' +
           '<span class="xtools"><button data-xedit="' + esc(grp.title) + '">✎ עריכה</button><button data-xadd="' + esc(grp.title) + '">+ מתנה</button></span></h4>' +
+          (grp.items[0].note ? '<div class="xnote">📢 ' + esc(grp.items[0].note) + '</div>' : '') +
           '<div class="xedit" data-xform="' + esc(grp.title) + '" hidden></div>'
         : '<h4>ההגרלה הגדולה (לפי התוכנית)</h4>';
       return '<div class="grp">' + head + grp.items.map(function (g, i) {
@@ -92,10 +100,45 @@
           '<button data-del="' + esc(g.id) + '" title="מחיקה"' + (cur && spinning ? ' disabled' : '') + '>🗑</button>';
         return '<div class="gift' + (g.winnerName ? ' won' : '') + (cur ? ' cur' : '') + '" data-id="' + esc(g.id) + '"><div class="num">' + (g.winnerName ? '★' : i + 1) + '</div>' +
           '<div class="info"><b>' + esc(g.name) + '</b>' + (g.details ? '<small>' + esc(g.details) + '</small>' : '') +
+          (g.extra ? '<small class="gpool">' + (g.pool && g.pool.length ? '👥 ' + g.pool.length + ' שמות ברשימה' : '👥 מכל כרטיסי ההגרלה') + '</small>' : '') +
           (g.winnerName ? '<span class="w">🏆 ' + esc(g.winnerName) + (g.winnerNum ? ' • #' + esc(g.winnerNum) : '') + '</span>' : '') +
           '</div><div class="tools">' + tools + '</div></div>';
       }).join('') + '</div>';
     }).join('') || '<p class="lead">אין עדיין מתנות.</p>';
+  }
+
+  /* עורך רשימת שמות (משמש לעריכת מתנה בהגרלה נוספת ולהוספת מתנה אליה) */
+  var poolSeq = 0;
+  function poolEditorHtml(pool) {
+    var k = 'pe' + (++poolSeq), has = pool && pool.length;
+    return '<div class="pool-ed" data-k="' + k + '"><div class="src-choice">' +
+      '<label class="src' + (has ? '' : ' on') + '"><input type="radio" name="' + k + '" value="all"' + (has ? '' : ' checked') + '><b>מכל כרטיסי ההגרלה</b><span>כל מי שקנה כרטיס</span></label>' +
+      '<label class="src' + (has ? ' on' : '') + '"><input type="radio" name="' + k + '" value="list"' + (has ? ' checked' : '') + '><b>רשימת שמות למתנה הזאת</b><span>כל שם בשורה</span></label></div>' +
+      '<div class="pe-box"' + (has ? '' : ' hidden') + '><textarea class="pe-names" rows="7" placeholder="שם בכל שורה">' + esc((pool || []).join('\n')) + '</textarea><small class="hint pe-count">' + ((pool || []).length) + ' שמות</small></div></div>';
+  }
+  function bindPoolEditor(root) {
+    var ed = root.querySelector('.pool-ed');
+    if (!ed) return;
+    ed.querySelectorAll('input[type=radio]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        var list = ed.querySelector('input[type=radio]:checked').value === 'list';
+        ed.querySelector('.pe-box').hidden = !list;
+        ed.querySelectorAll('.src').forEach(function (l) { l.classList.toggle('on', l.querySelector('input').checked); });
+        if (list) ed.querySelector('.pe-names').focus();
+      });
+    });
+    ed.querySelector('.pe-names').addEventListener('input', function () {
+      ed.querySelector('.pe-count').textContent = this.value.split(/\r?\n/).filter(function (x) { return x.trim(); }).length + ' שמות';
+    });
+  }
+  /** מחזיר מערך שמות ([] = כל הכרטיסים) או null אם יש שגיאה */
+  function readPoolEditor(root) {
+    var ed = root.querySelector('.pool-ed');
+    if (!ed) return undefined;
+    if (ed.querySelector('input[type=radio]:checked').value !== 'list') return [];
+    var names = ed.querySelector('.pe-names').value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(String);
+    if (names.length < 2) { toast('יש להזין לפחות 2 שמות (או לבחור "מכל כרטיסי ההגרלה").', true); return null; }
+    return names;
   }
 
   function groupOf(title) { return gifts.filter(function (g) { return g.extra === title; }); }
@@ -105,35 +148,28 @@
     var box = document.querySelector('.xedit[data-xform="' + CSS.escape(title) + '"]');
     if (!items.length || !box) return;
     editingId = 'x:' + title;
-    var pool = items[0].pool || [];
-    box.innerHTML = '<div class="field"><label>שם ההגרלה</label><input class="xe-title" maxlength="60" value="' + esc(title) + '"></div>' +
-      '<div class="src-choice">' +
-      '<label class="src' + (pool.length ? '' : ' on') + '"><input type="radio" name="xe-src" value="all"' + (pool.length ? '' : ' checked') + '><b>מכל כרטיסי ההגרלה הקיימים</b><span>כרטיס שזכה — לפי ההגדרה למעלה</span></label>' +
-      '<label class="src' + (pool.length ? ' on' : '') + '"><input type="radio" name="xe-src" value="list"' + (pool.length ? ' checked' : '') + '><b>מרשימת שמות</b><span>כל שם בשורה — אפשר להוסיף, למחוק ולתקן</span></label></div>' +
-      '<div class="field xe-names-box"' + (pool.length ? '' : ' hidden') + '><label>שמות המשתתפים — כל שם בשורה <small class="xe-count">' + pool.length + ' שמות</small></label><textarea class="xe-names" rows="8">' + esc(pool.join('\n')) + '</textarea></div>' +
-      '<p class="hint">זוכים שכבר נבחרו בהגרלה הזאת נשארים גם אם מוחקים אותם מהרשימה.</p>' +
-      '<div style="display:flex;gap:8px"><button class="btn maroon" data-xsave="' + esc(title) + '">שמירה</button><button class="btn light" data-cancel="1">ביטול</button></div>';
+    box.innerHTML = '<div class="field"><label>כותרת ההגרלה (מופיעה על המסך)</label><input class="xe-title" maxlength="60" value="' + esc(title) + '"></div>' +
+      '<div class="field"><label>הודעה למסך <small class="hint">(מופיעה מתחת לכותרת ובפס השמות; ריק = בלי הודעה)</small></label><textarea class="xe-note" rows="2" maxlength="200" placeholder="למשל: עדיין אפשר להצטרף להגרלה — גשו לנציג בכניסה">' + esc(items[0].note || '') + '</textarea></div>' +
+      '<p class="hint">לכל מתנה בהגרלה הזאת יכולה להיות רשימת שמות משלה — עורכים אותה ב-✎ שליד המתנה.</p>' +
+      '<label class="xe-all"><input type="checkbox" class="xe-apply"> להחיל רשימת שמות אחת על כל המתנות בהגרלה הזאת</label>' +
+      '<div class="xe-all-box" hidden>' + poolEditorHtml(items[0].pool) + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn maroon" data-xsave="' + esc(title) + '">שמירה</button><button class="btn light" data-cancel="1">ביטול</button></div>';
     box.hidden = false;
-    box.querySelectorAll('input[name="xe-src"]').forEach(function (r) {
-      r.addEventListener('change', function () {
-        var list = box.querySelector('input[name="xe-src"]:checked').value === 'list';
-        box.querySelector('.xe-names-box').hidden = !list;
-        box.querySelectorAll('.src').forEach(function (l) { l.classList.toggle('on', l.querySelector('input').checked); });
-      });
-    });
-    box.querySelector('.xe-names').addEventListener('input', function () {
-      box.querySelector('.xe-count').textContent = this.value.split(/\r?\n/).filter(function (x) { return x.trim(); }).length + ' שמות';
-    });
+    bindPoolEditor(box);
+    box.querySelector('.xe-apply').addEventListener('change', function () { box.querySelector('.xe-all-box').hidden = !this.checked; });
     box.querySelector('.xe-title').focus();
   }
 
   function saveExtraEdit(title, btn) {
     var box = document.querySelector('.xedit[data-xform="' + CSS.escape(title) + '"]');
-    var list = box.querySelector('input[name="xe-src"]:checked').value === 'list';
-    var names = list ? box.querySelector('.xe-names').value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(String) : [];
-    if (list && names.length < 2) return toast('יש להזין לפחות 2 שמות (או לבחור "מכל כרטיסי ההגרלה").', true);
+    var payload = { oldTitle: title, title: box.querySelector('.xe-title').value, note: box.querySelector('.xe-note').value };
+    if (box.querySelector('.xe-apply').checked) {
+      var pn = readPoolEditor(box);
+      if (pn === null) return;
+      payload.names = pn;
+    }
     btn.disabled = true;
-    call('extraUpdate', { oldTitle: title, title: box.querySelector('.xe-title').value, names: names })
+    call('extraUpdate', payload)
       .then(function () { editingId = null; renderGroups(); toast('ההגרלה הנוספת עודכנה'); })
       .catch(function (er) { btn.disabled = false; fail(er); });
   }
@@ -144,7 +180,9 @@
     if (!g || !row) return;
     editingId = id;
     row.innerHTML = '<div class="gift-edit"><input id="e-name" maxlength="80" value="' + esc(g.name) + '"><input id="e-details" maxlength="120" placeholder="פירוט" value="' + esc(g.details) + '">' +
-      '<button class="btn maroon" data-save="' + esc(id) + '">שמירה</button><button class="btn light" data-cancel="1">ביטול</button></div>';
+      (g.extra ? poolEditorHtml(g.pool) : '') +
+      '<div class="ge-btns"><button class="btn maroon" data-save="' + esc(id) + '">שמירה</button><button class="btn light" data-cancel="1">ביטול</button></div></div>';
+    bindPoolEditor(row);
     $('e-name').focus();
   }
 
@@ -184,13 +222,37 @@
     else if (d.xedit) startExtraEdit(d.xedit);
     else if (d.xsave) saveExtraEdit(d.xsave, b);
     else if (d.xadd) {
-      var nm = window.prompt('שם המתנה שתתווסף ל"' + d.xadd + '":');
-      if (nm && nm.trim()) call('giftSave', { name: nm, details: '', extra: d.xadd }).then(function () { toast('המתנה נוספה'); }).catch(fail);
+      var box = document.querySelector('.xedit[data-xform="' + CSS.escape(d.xadd) + '"]');
+      editingId = 'xa:' + d.xadd;
+      box.innerHTML = '<div class="field"><label>שם המתנה</label><input class="xa-name" maxlength="80" placeholder="למשל: מטבע מהרבי"></div>' +
+        '<div class="field"><label>פירוט (אופציונלי)</label><input class="xa-details" maxlength="120"></div>' +
+        '<div class="field"><label>ממי מגרילים את המתנה הזאת?</label>' + poolEditorHtml(['']) + '</div>' +
+        '<div style="display:flex;gap:8px"><button class="btn maroon" data-xaddsave="' + esc(d.xadd) + '">הוספה</button><button class="btn light" data-cancel="1">ביטול</button></div>';
+      box.querySelector('.pe-names').value = '';
+      box.querySelector('.pe-count').textContent = '0 שמות';
+      box.hidden = false;
+      bindPoolEditor(box);
+      box.querySelector('.xa-name').focus();
+    }
+    else if (d.xaddsave) {
+      var bx = b.closest('.xedit');
+      var nm2 = bx.querySelector('.xa-name').value.trim();
+      if (!nm2) return toast('יש להזין את שם המתנה.', true);
+      var pn2 = readPoolEditor(bx);
+      if (pn2 === null) return;
+      b.disabled = true;
+      call('giftSave', { name: nm2, details: bx.querySelector('.xa-details').value, extra: d.xaddsave, names: pn2 })
+        .then(function () { editingId = null; renderGroups(); toast('המתנה נוספה'); }).catch(function (er) { b.disabled = false; fail(er); });
     }
     else if (d.cancel) { editingId = null; renderGroups(); }
     else if (d.save) {
+      var row = b.closest('.gift');
+      var payload = { id: d.save, name: $('e-name').value, details: $('e-details').value };
+      var pn = readPoolEditor(row);
+      if (pn === null) return;
+      if (pn !== undefined) payload.names = pn;
       b.disabled = true;
-      call('giftSave', { id: d.save, name: $('e-name').value, details: $('e-details').value })
+      call('giftSave', payload)
         .then(function () { editingId = null; renderGroups(); toast('נשמר'); }).catch(function (er) { b.disabled = false; fail(er); });
     } else if (d.del) {
       var g = findGift(d.del);
@@ -261,7 +323,7 @@
       if (useList && names.length < 2) return toast('יש להדביק לפחות 2 שמות (או לבחור "מכל כרטיסי ההגרלה").', true);
       var giftsList = lines('x-gifts');
       if (!giftsList.length) return toast('יש להזין לפחות מתנה אחת.', true);
-      call('extraCreate', { title: $('x-title').value, gifts: giftsList, names: names })
+      call('extraCreate', { title: $('x-title').value, gifts: giftsList, names: names, note: $('x-note').value })
         .then(function () { $('extra-form').reset(); syncSrc(); $('x-count').textContent = ''; $('extra-card').open = false; toast('ההגרלה הנוספת נוצרה — היא מופיעה ברשימה'); })
         .catch(fail);
     });
