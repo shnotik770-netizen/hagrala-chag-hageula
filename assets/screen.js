@@ -275,6 +275,8 @@
       t.x = 0; t.ready = true;
     };
     t.step = function (dt) {
+      if (t.ready && !t.w && moveEl.offsetParent && !(t.retry > 0)) { t.retry = 60; t.fill(); return; } // נמדד כשהיה מוסתר — מודדים מחדש
+      if (t.retry > 0) t.retry--;
       if (!t.ready || !t.w) return;
       t.x += 95 * dt;
       if (t.x >= t.w) t.fill(); // הסיבוב הבא (חלון השמות הבא / רשימה אחרת)
@@ -303,7 +305,7 @@
   }
   function asTickerSrc(src) {
     var label = src.title + ' • ' + src.gifts.join(' / ');
-    return { key: src.key, head: src.note ? '📢 ' + src.note : label, names: uniq(src.pool), title: label, count: src.pool.length };
+    return { key: src.key, head: label, names: uniq(src.pool), title: label, count: src.pool.length };
   }
   function pickFor(bar) {
     var list = extraSources();
@@ -315,7 +317,7 @@
       var curSrc = cur && (st.mode === 'spinning' || st.mode === 'result') ? list.filter(function (x) { return x.ids.indexOf(cur.id) > -1; })[0] : null;
       if (curSrc) return asTickerSrc(curSrc);
     }
-    if (bar === tkB && list.length < 2) return null;
+    if (bar === tkB) return null; // פס אחד בלבד להגרלות הנוספות (מתחלף בין הרשימות)
     for (var i = 0; i < list.length; i++) {
       var cand = list[(extraTurn + i) % list.length];
       if (list.length === 1 || cand.key !== otherKey) { extraTurn = (extraTurn + i + 1) % list.length; return asTickerSrc(cand); }
@@ -332,11 +334,11 @@
   }
   function syncExtraTicker() {
     var list = extraSources(), keys = list.map(function (x) { return x.key; });
-    if (!list.length) { tkA.ready = false; tkB.ready = false; }
+    tkB.ready = false;
+    if (!list.length) { tkA.ready = false; }
     else {
-      if (!tkA.ready || keys.indexOf(tkA.srcKey) < 0) tkA.fill();
-      if (list.length >= 2) { if (!tkB.ready || keys.indexOf(tkB.srcKey) < 0 || tkB.srcKey === tkA.srcKey) tkB.fill(); }
-      else tkB.ready = false;
+      $('tk2-bar').hidden = false; // מציגים לפני המדידה — פס מוסתר נמדד ברוחב 0 ולא זז
+      if (!tkA.ready || !tkA.w || keys.indexOf(tkA.srcKey) < 0) tkA.fill();
     }
     labelBar($('tk2-bar'), $('tk2-title'), $('tk2-count'), tkA);
     labelBar($('tk3-bar'), $('tk3-title'), $('tk3-count'), tkB);
@@ -424,7 +426,7 @@
       hideWin = g.id;
       hideReveal();
       sawSpin[g.id] = true;
-      if (g.extra && g.pool && g.pool.length && tkA.srcKey !== g.extra + '|' + JSON.stringify(g.pool) + '|' + (g.note || '')) { tkA.fill(); if (tkB.srcKey === tkA.srcKey) tkB.fill(); syncExtraTicker(); }
+      if (g.extra && g.pool && g.pool.length && tkA.srcKey !== g.extra + '|' + JSON.stringify(g.pool) + '|' + (g.note || '')) { $('tk2-bar').hidden = false; tkA.fill(); syncExtraTicker(); }
       var names = poolFor(g);
       buildCloud(names);
       omegaTarget = 2.8;
@@ -463,7 +465,7 @@
       var hideNames = !!(res.settings && res.settings.showNames === false);
       var wasHidden = document.body.classList.contains('hide-names');
       document.body.classList.toggle('hide-names', hideNames);
-      if (wasHidden && !hideNames) { tkMain.fill(); tkA.ready = false; tkB.ready = false; syncExtraTicker(); } // מדידה מחדש אחרי שהפסים חוזרים
+      if (wasHidden && !hideNames) { tkMain.fill(); tkA.ready = false; syncExtraTicker(); } // מדידה מחדש אחרי שהפסים חוזרים
       if (wasHidden !== hideNames) updateTkh();
       var key = JSON.stringify(res.gifts);
       var giftsChanged = key !== giftsKey;
