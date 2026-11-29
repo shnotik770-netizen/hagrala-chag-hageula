@@ -393,6 +393,10 @@
   function poll() {
     HG.api('screenData').then(function (res) {
       document.body.classList.toggle('hide-count', !!(res.settings && res.settings.showCount === false));
+      var hideNames = !!(res.settings && res.settings.showNames === false);
+      var wasHidden = document.body.classList.contains('hide-names');
+      document.body.classList.toggle('hide-names', hideNames);
+      if (wasHidden && !hideNames) { tkMain.fill(); if (extraSources().length) tkExtra.fill(); } // מדידה מחדש אחרי שהפסים חוזרים
       var key = JSON.stringify(res.gifts);
       var giftsChanged = key !== giftsKey;
       gifts = res.gifts;

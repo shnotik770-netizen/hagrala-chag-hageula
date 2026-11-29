@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var $ = HG.$, esc = HG.esc;
-  var state = { mode: 'idle', v: 0 }, gifts = [], participants = [], settings = { showCount: true, repeatWinners: false };
+  var state = { mode: 'idle', v: 0 }, gifts = [], participants = [], settings = { showNames: true, showCount: true, repeatWinners: false };
   var editingId = null, busy = false, pollTimer = null, rollTimer = null;
 
   function toast(msg, err) {
@@ -29,6 +29,8 @@
   function render() {
     $('m-idle').classList.toggle('on', state.mode === 'idle');
     $('m-board').classList.toggle('on', state.mode !== 'idle');
+    $('s-names-on').classList.toggle('on', settings.showNames !== false);
+    $('s-names-off').classList.toggle('on', settings.showNames === false);
     $('s-count-on').classList.toggle('on', settings.showCount);
     $('s-count-off').classList.toggle('on', !settings.showCount);
     $('s-rep-on').classList.toggle('on', settings.repeatWinners);
@@ -168,7 +170,12 @@
       var val = d.val === '1', upd = {};
       upd[d.set] = val;
       call('drawSettings', upd).then(function () {
-        toast(d.set === 'showCount' ? (val ? 'מספר המשתתפים מוצג על המסך' : 'מספר המשתתפים הוסתר מהמסך') : (val ? 'מעכשיו כרטיס שזכה נשאר בהגרלה' : 'מעכשיו כרטיס שזכה יוצא מההגרלה'));
+        var msgs = {
+          showNames: val ? 'רשימת המשתתפים מוצגת על המסך' : 'רשימת המשתתפים הוסתרה מהמסך',
+          showCount: val ? 'מספר המשתתפים מוצג על המסך' : 'מספר המשתתפים הוסתר מהמסך',
+          repeatWinners: val ? 'מעכשיו כרטיס שזכה נשאר בהגרלה' : 'מעכשיו כרטיס שזכה יוצא מההגרלה'
+        };
+        toast(msgs[d.set]);
       }).catch(fail);
     }
     else if (d.start) startDraw(d.start);

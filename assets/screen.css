@@ -172,3 +172,7 @@ body:hover .fs-btn { opacity: 1; }
 
 /* הסתרת מספר המשתתפים (מהגדרות דף הביצוע) */
 .hide-count .tk-label b { display: none; }
+
+/* הסתרת רשימת המשתתפים (פסי השמות) — מהגדרות דף הביצוע */
+.hide-names .ticker { display: none !important; }
+.hide-names .scene, .hide-names.two-tk .scene { bottom: 20px; }

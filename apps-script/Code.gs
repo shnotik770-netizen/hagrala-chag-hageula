@@ -752,17 +752,20 @@ function participantsChanged_() {
   CacheService.getScriptCache().remove('participants_v2');
 }
 
-/** הגדרות ההגרלה: showCount — מספר המשתתפים מוצג במסך; repeatWinners — כרטיס שזכה נשאר בהגרלה. */
+/** הגדרות ההגרלה: showNames — פסי שמות המשתתפים מוצגים במסך; showCount — מספר המשתתפים מוצג;
+ *  repeatWinners — כרטיס שזכה נשאר בהגרלה. */
+var DRAW_SETTING_KEYS = { showNames: true, showCount: true, repeatWinners: false };
+
 function drawSettings_() {
-  var d = { showCount: true, repeatWinners: false };
-  try { var v = JSON.parse(prop_('DRAW_SETTINGS') || '{}'); if (typeof v.showCount === 'boolean') d.showCount = v.showCount; if (typeof v.repeatWinners === 'boolean') d.repeatWinners = v.repeatWinners; } catch (e) {}
+  var d = {}, v = {};
+  try { v = JSON.parse(prop_('DRAW_SETTINGS') || '{}'); } catch (e) {}
+  Object.keys(DRAW_SETTING_KEYS).forEach(function (k) { d[k] = typeof v[k] === 'boolean' ? v[k] : DRAW_SETTING_KEYS[k]; });
   return d;
 }
 
 function saveDrawSettings_(body) {
   var d = drawSettings_();
-  if (typeof body.showCount === 'boolean') d.showCount = body.showCount;
-  if (typeof body.repeatWinners === 'boolean') d.repeatWinners = body.repeatWinners;
+  Object.keys(DRAW_SETTING_KEYS).forEach(function (k) { if (typeof body[k] === 'boolean') d[k] = body[k]; });
   PropertiesService.getScriptProperties().setProperty('DRAW_SETTINGS', JSON.stringify(d));
   log_('draw_settings', JSON.stringify(d));
   return { ok: true, settings: d };
@@ -774,7 +777,8 @@ function drawData_(body) {
 
 /** למסך הציבורי: מצב ההגרלה + המתנות והזוכים (שם ומספר כרטיס בלבד — בלי טלפון/מייל). */
 function screenData_() {
-  return { ok: true, state: drawState_(), gifts: gifts_(), settings: { showCount: drawSettings_().showCount } };
+  var ds = drawSettings_();
+  return { ok: true, state: drawState_(), gifts: gifts_(), settings: { showCount: ds.showCount, showNames: ds.showNames } };
 }
 
 /** למסך הציבורי: רק השמות שעל הכרטיסים. */
