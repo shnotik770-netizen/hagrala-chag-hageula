@@ -64,12 +64,14 @@
     var avail = all.filter(function (s) {
       var k = s.dataset.slide;
       if (k === 'winners') return gifts.some(function (g) { return g.winnerName; });
+      if (k === 'about') return gifts.some(function (g) { return g.extra; });
       return true;
     });
     slideIdx = (slideIdx + 1) % avail.length;
     all.forEach(function (s) { s.classList.toggle('on', s === avail[slideIdx]); });
     // בשקופיות הפרסומונים — מסתירים את התמונות בצדדים כדי לתת מקום לריבועים
-    $('welcome').classList.toggle('wide', !!(avail[slideIdx] && avail[slideIdx].dataset.slide === 'promo'));
+    var wideKind = avail[slideIdx] && avail[slideIdx].dataset.slide;
+    $('welcome').classList.toggle('wide', wideKind === 'promo' || wideKind === 'about');
   }
   function renderWelcomeLists() {
     renderPromos();
@@ -238,7 +240,7 @@
   /* ---------------- קונפטי ---------------- */
   var conf = [], confUntil = 0;
   function confetti() {
-    var colors = ['#f6dd99', '#d4a64a', '#ffffff', '#9c1a2c', '#ffd34d', '#1d3d8f'];
+    var colors = ['#f1cf7e', '#c9952e', '#fffaf0', '#7a4f12', '#e9b85a', '#a5741f'];
     for (var i = 0; i < 260; i++) {
       conf.push({ x: 960 + (Math.random() - .5) * 400, y: 420 + (Math.random() - .5) * 120, vx: (Math.random() - .5) * 1500, vy: -Math.random() * 1300 - 300,
         r: Math.random() * 6.28, vr: (Math.random() - .5) * 12, w: Math.random() * 14 + 8, h: Math.random() * 8 + 6, c: colors[i % colors.length] });
