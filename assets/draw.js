@@ -224,6 +224,15 @@
   }
 
   $('ord-save').onclick = saveNumbers;
+  $('win-sms-all').onclick = function () {
+    var b = this;
+    if (!window.confirm('לשלוח SMS לכל הזוכים (כרטיסים עם טלפון) שעוד לא קיבלו הודעה?')) return;
+    b.disabled = true;
+    HG.api('winSmsAll', {}).then(function (r) {
+      if (!r.smsReady) return toast('שליחת SMS לא מוגדרת בשרת (חסר YEMOT_TOKEN).', true);
+      toast(r.sent ? '✓ נשלחו ' + r.sent + ' הודעות לזוכים' + (r.failed ? ' • ' + r.failed + ' נכשלו' : '') : (r.failed ? r.failed + ' הודעות נכשלו' : 'כל הזוכים כבר קיבלו הודעה'), !r.sent && r.failed);
+    }).catch(fail).finally(function () { b.disabled = false; });
+  };
   $('ord-cancel').onclick = function () { editingId = null; renderGroups(); };
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button');

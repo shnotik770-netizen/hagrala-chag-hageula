@@ -92,6 +92,7 @@ function doPost(e) {
       case 'giftDelete': requireAdmin_(body); return json_(giftDelete_(body));
       case 'giftMove': requireAdmin_(body); return json_(giftMove_(body));
       case 'giftNumbers': requireAdmin_(body); return json_(giftNumbers_(body));
+      case 'winSmsAll': requireAdmin_(body); return json_(winSmsAll_());
       case 'giftReset': requireAdmin_(body); return json_(giftReset_(body));
       case 'extraCreate': requireAdmin_(body); return json_(extraCreate_(body));
       case 'extraUpdate': requireAdmin_(body); return json_(extraUpdate_(body));
@@ -572,6 +573,66 @@ function smsText_(order, tickets) {
     ' אושר! הכרטיסים שלך: ' + list + '. ההתוועדות: יום שני כ\' כסלו 19:30, אולמי פאר בראשית. בהצלחה!';
 }
 
+/* ---------- SMS לזוכים ----------
+ * ההודעה לא נשלחת ברגע הזכייה אלא כשממשיכים הלאה (חזרה ללוח, הגרלה הבאה, מסך הפתיחה) —
+ * כך שאם מבטלים זכייה ומגרילים שוב (הזוכה לא באולם), הוא לא מקבל הודעה בטעות. */
+function sendSmsTo_(phone, message) {
+  var token = prop_('YEMOT_TOKEN');
+  if (!token || !phone) return false;
+  var payload = { token: token, phones: phone, message: message };
+  var from = prop_('YEMOT_SMS_FROM');
+  if (from) payload.from = from;
+  var res = UrlFetchApp.fetch(CONFIG.YEMOT_SMS_URL, {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true
+  });
+  var text = res.getContentText();
+  var data; try { data = JSON.parse(text); } catch (e) { data = { raw: text }; }
+  if (data.responseStatus !== 'OK' || (data.errors && Object.keys(data.errors).length)) { log_('sms_error', phone + ': ' + text); return false; }
+  return true;
+}
+
+function winSmsSent_() { try { return JSON.parse(prop_('WIN_SMS_SENT') || '{}'); } catch (e) { return {}; } }
+
+/** שולח SMS לזוכה במתנה (אם הזוכה הוא כרטיס עם טלפון ועוד לא נשלח לו). מחזיר 'sent' / 'skip' / 'fail'. */
+function sendWinSms_(g) {
+  if (!g || !g.winnerNum) return 'skip';
+  var sent = winSmsSent_();
+  if (sent[g.id] === g.winnerNum) return 'skip';
+  var t = null;
+  rows_(SHEETS.TICKETS).forEach(function (r) { if (String(r[0]) === g.winnerNum) t = r; });
+  if (!t) return 'skip';
+  var phone = String(t[4]).replace(/^'/, '').replace(/\D/g, '');
+  if (!phone) return 'skip';
+  var payer = String(t[3]).replace(/^'/, ''), tname = String(t[2]).replace(/^'/, '');
+  var msg = 'מזל טוב ' + payer + '! 🎉 הכרטיס #' + g.winnerNum + ' על שם ' + tname + ' זכה ב' + g.name +
+    (g.extra ? ' (' + g.extra + ')' : '') + ' בהגרלת חג הגאולה י"ט כסלו של ' + CONFIG.ORG_NAME + '. לקבלת המתנה פנו לצוות מרכז חב"ד עפולה. גוט יום טוב!';
+  var ok = false;
+  try { ok = sendSmsTo_(phone, msg); } catch (e) { log_('sms_error', 'win ' + g.winnerNum + ': ' + e.message); }
+  if (ok) {
+    sent = winSmsSent_(); sent[g.id] = g.winnerNum;
+    PropertiesService.getScriptProperties().setProperty('WIN_SMS_SENT', JSON.stringify(sent));
+    log_('win_sms', g.name + ' → #' + g.winnerNum + ' ' + phone);
+  }
+  return ok ? 'sent' : 'fail';
+}
+
+/** שליחת ה-SMS שממתין מהזכייה האחרונה (אם הזכייה לא בוטלה). */
+function flushWinSms_() {
+  var id = prop_('WIN_SMS_PENDING');
+  if (!id) return 'skip';
+  PropertiesService.getScriptProperties().deleteProperty('WIN_SMS_PENDING');
+  giftsChanged_();
+  try { return sendWinSms_(findGift_(id)); } catch (e) { log_('sms_error', 'flush: ' + e.message); return 'fail'; }
+}
+
+/** כפתור בדף ההגרלה: SMS לכל הזוכים שעוד לא קיבלו. */
+function winSmsAll_() {
+  var res = { sent: 0, fail: 0, skip: 0 };
+  res[flushWinSms_()]++;
+  gifts_().forEach(function (g) { if (g.winnerNum) res[sendWinSms_(g)]++; });
+  return { ok: true, sent: res.sent, failed: res.fail, smsReady: !!prop_('YEMOT_TOKEN') };
+}
+
 function sendSms_(order, tickets) {
   var token = prop_('YEMOT_TOKEN');
   if (!token || !order.phone) return false;
@@ -982,6 +1043,7 @@ function giftReset_(body) {
   var g = findGift_(body.id);
   if (!g) throw userError_('המתנה לא נמצאה.');
   log_('draw_reset', g.name + ' — בוטלה זכייה של ' + g.winnerName + ' ' + g.winnerNum);
+  if (prop_('WIN_SMS_PENDING') === g.id) PropertiesService.getScriptProperties().deleteProperty('WIN_SMS_PENDING');
   sheet_(SHEETS.GIFTS).getRange(giftRow_(g.id), G.WIN_NUM, 1, 3).setValues([['', '', '']]);
   giftsChanged_();
   var st = drawState_();
@@ -1041,10 +1103,12 @@ function extraUpdate_(body) {
 /** מצב המסך: idle = ברוכים הבאים, board = לוח ההגרלה והזוכים. */
 function drawMode_(body) {
   var mode = body.mode === 'board' ? 'board' : 'idle';
+  flushWinSms_();
   return { ok: true, state: setDrawState_({ mode: mode }) };
 }
 
 function drawStart_(body) {
+  flushWinSms_();
   var g = findGift_(body.id);
   if (!g) throw userError_('המתנה לא נמצאה.');
   if (g.winnerName) throw userError_('במתנה הזאת כבר נבחר זוכה.');
@@ -1087,6 +1151,7 @@ function drawStop_(body) {
     sheet_(SHEETS.GIFTS).getRange(giftRow_(g.id), G.WIN_NUM, 1, 3).setValues([[pick.n, safeCell_(pick.t), now]]);
     giftsChanged_();
     log_('draw_win', g.name + ' (' + (g.extra || 'התוכנית') + '): ' + pick.t + ' ' + pick.n + ' מתוך ' + c.length);
+    if (pick.n) PropertiesService.getScriptProperties().setProperty('WIN_SMS_PENDING', g.id);
     var st = setDrawState_({ mode: 'result', giftId: g.id, winner: { n: pick.n, t: pick.t } });
     return { ok: true, state: st, gifts: gifts_() };
   } finally {
