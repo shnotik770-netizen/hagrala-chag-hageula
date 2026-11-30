@@ -99,14 +99,36 @@
           '<button data-down="' + esc(g.id) + '" title="למטה"' + (i === grp.items.length - 1 ? ' disabled' : '') + '>▼</button>' +
           '<button data-edit="' + esc(g.id) + '" title="עריכה">✎</button>' +
           '<button data-del="' + esc(g.id) + '" title="מחיקה"' + (cur && spinning ? ' disabled' : '') + '>🗑</button>';
-        return '<div class="gift' + (g.winnerName ? ' won' : '') + (cur ? ' cur' : '') + '" data-id="' + esc(g.id) + '"><div class="num">' + (g.winnerName ? '★' : i + 1) + '</div>' +
+        return '<div class="gift' + (g.winnerName ? ' won' : '') + (cur ? ' cur' : '') + '" data-id="' + esc(g.id) + '"><div class="num" title="מספר בסדר ההגרלה">' + (g.winnerName ? '★' : '') + '<input class="ordn" type="number" min="1" max="999" inputmode="numeric" data-ord="' + esc(g.id) + '" value="' + esc(g.order) + '"></div>' +
           '<div class="info"><b>' + esc(g.name) + '</b>' + (g.details ? '<small>' + esc(g.details) + '</small>' : '') +
           (g.extra ? '<small class="gpool">' + (g.pool && g.pool.length ? '👥 ' + g.pool.length + ' שמות ברשימה' : '👥 מכל כרטיסי ההגרלה') + '</small>' : '') +
           (g.winnerName ? '<span class="w">🏆 ' + esc(g.winnerName) + (g.winnerNum ? ' • #' + esc(g.winnerNum) : '') + '</span>' : '') +
           '</div><div class="tools">' + tools + '</div></div>';
       }).join('') + '</div>';
     }).join('') || '<p class="lead">אין עדיין מתנות.</p>';
+    var nx = gifts.filter(function (x) { return !x.winnerName; })[0];
+    $('ord-bar').hidden = !gifts.length;
+    $('ord-next').textContent = nx ? 'המתנה הבאה במסך: #' + nx.order + ' ' + nx.name + (nx.extra ? ' (' + nx.extra + ')' : '') : 'כל המתנות הוגרלו';
+    $('ord-save').hidden = true; $('ord-cancel').hidden = true;
   }
+  function saveNumbers() {
+    var orders = [].map.call(document.querySelectorAll('input.ordn'), function (inp) { return { id: inp.dataset.ord, n: Number(inp.value) }; });
+    var seen = {};
+    for (var i = 0; i < orders.length; i++) {
+      if (!(orders[i].n >= 1)) return fail(new Error('יש למלא מספר לכל מתנה.'));
+      if (seen[orders[i].n]) return fail(new Error('המספר ' + orders[i].n + ' מופיע פעמיים.'));
+      seen[orders[i].n] = 1;
+    }
+    $('ord-save').disabled = true;
+    HG.api('giftNumbers', { orders: orders })
+      .then(function (res) { editingId = null; apply(res); toast('המספור נשמר'); })
+      .catch(fail).finally(function () { $('ord-save').disabled = false; });
+  }
+  document.addEventListener('input', function (e) {
+    if (!e.target.classList || !e.target.classList.contains('ordn')) return;
+    editingId = editingId || 'ord';
+    $('ord-save').hidden = false; $('ord-cancel').hidden = false;
+  });
 
   /* עורך רשימת שמות (משמש לעריכת מתנה בהגרלה נוספת ולהוספת מתנה אליה) */
   var poolSeq = 0;
@@ -201,6 +223,8 @@
     call('drawStop', { id: state.giftId }).catch(fail).finally(function () { b.disabled = false; b.textContent = '✋ עצור ובחר זוכה!'; });
   }
 
+  $('ord-save').onclick = saveNumbers;
+  $('ord-cancel').onclick = function () { editingId = null; renderGroups(); };
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b) return;

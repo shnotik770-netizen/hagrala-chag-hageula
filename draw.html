@@ -75,6 +75,11 @@
       <!-- רשימת המתנות -->
       <div class="card admin-card">
         <div class="toolbar"><h3 style="margin:0">🎁 המתנות בהגרלה</h3><span class="lead" id="part-count" style="margin:0"></span></div>
+        <div class="ord-bar" id="ord-bar" hidden>
+          <span class="ord-help">🔢 המספר מימין לכל מתנה קובע את סדר ההגרלה — רציף לכל ההגרלות יחד. אחרי שינוי לוחצים "שמירת מספור".</span>
+          <b id="ord-next"></b>
+          <span><button class="btn maroon" id="ord-save" hidden>💾 שמירת מספור</button> <button class="btn light" id="ord-cancel" hidden>ביטול</button></span>
+        </div>
         <div id="groups"></div>
         <form class="add-coupon gift-add" id="gift-add">
           <input id="g-name" placeholder="שם המתנה" maxlength="80" required>

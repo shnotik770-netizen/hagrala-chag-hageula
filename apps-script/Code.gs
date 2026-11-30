@@ -90,6 +90,7 @@ function doPost(e) {
       case 'giftSave': requireAdmin_(body); return json_(giftSave_(body));
       case 'giftDelete': requireAdmin_(body); return json_(giftDelete_(body));
       case 'giftMove': requireAdmin_(body); return json_(giftMove_(body));
+      case 'giftNumbers': requireAdmin_(body); return json_(giftNumbers_(body));
       case 'giftReset': requireAdmin_(body); return json_(giftReset_(body));
       case 'extraCreate': requireAdmin_(body); return json_(extraCreate_(body));
       case 'extraUpdate': requireAdmin_(body); return json_(extraUpdate_(body));
@@ -888,6 +889,22 @@ function giftMove_(body) {
   var sh = sheet_(SHEETS.GIFTS);
   sh.getRange(giftRow_(g.id), G.ORDER).setValue(other.order);
   sh.getRange(giftRow_(other.id), G.ORDER).setValue(g.order);
+  giftsChanged_();
+  return { ok: true, gifts: gifts_() };
+}
+
+/** מספור ידני: מספר לכל מתנה, רציף על פני כל ההגרלות יחד. המתנה הבאה = המספר הנמוך ביותר שעוד לא זכו בה. */
+function giftNumbers_(body) {
+  var list = Array.isArray(body.orders) ? body.orders : [];
+  var seen = {};
+  list.forEach(function (x) {
+    var n = Number(x && x.n);
+    if (!(n >= 1 && n <= 999 && Math.floor(n) === n)) throw userError_('מספר לא תקין: ' + (x && x.n));
+    if (seen[n]) throw userError_('המספר ' + n + ' מופיע פעמיים.');
+    seen[n] = 1;
+  });
+  var sh = sheet_(SHEETS.GIFTS);
+  list.forEach(function (x) { var r = giftRow_(String(x.id)); if (r) sh.getRange(r, G.ORDER).setValue(Number(x.n)); });
   giftsChanged_();
   return { ok: true, gifts: gifts_() };
 }

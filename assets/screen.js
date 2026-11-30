@@ -154,7 +154,7 @@
         grp.items.map(function (g, i) {
           var w = won(g);
           var cls = 'pitem' + (w ? ' won' : '') + (st.giftId === g.id && st.mode !== 'board' ? ' cur' : '') + (fresh.indexOf(g.id) > -1 ? ' fresh' : '');
-          return '<div class="' + cls + '" data-id="' + esc(g.id) + '"><div class="n">' + (w ? '★' : (i + 1)) + '</div><div class="g"><b>' + esc(g.name) + '</b>' +
+          return '<div class="' + cls + '" data-id="' + esc(g.id) + '"><div class="n">' + (w ? '★' : (g.order || i + 1)) + '</div><div class="g"><b>' + esc(g.name) + '</b>' +
             (g.details ? '<small>' + esc(g.details) + '</small>' : '') +
             (w ? '<span class="w">' + esc(g.winnerName) + (g.winnerNum ? '<i>כרטיס #' + esc(g.winnerNum) + '</i>' : '') + '</span>' :
               (st.giftId === g.id && (st.mode === 'spinning' || g.id === hideWin) ? '<span class="wait">מגרילים עכשיו…</span>' : '')) + '</div></div>';
