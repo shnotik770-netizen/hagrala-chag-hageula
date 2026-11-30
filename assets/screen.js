@@ -65,14 +65,19 @@
       var k = s.dataset.slide;
       if (k === 'winners') return gifts.some(function (g) { return g.winnerName; });
       if (k === 'about') return gifts.some(function (g) { return g.extra; });
+      if (k === 'event') return gifts.some(function (g) { return !g.extra; });
       return true;
     });
     slideIdx = (slideIdx + 1) % avail.length;
-    all.forEach(function (s) { s.classList.toggle('on', s === avail[slideIdx]); });
-    // בשקופיות הפרסומונים — מסתירים את התמונות בצדדים כדי לתת מקום לריבועים
-    var wideKind = avail[slideIdx] && avail[slideIdx].dataset.slide;
-    $('welcome').classList.toggle('wide', wideKind === 'promo' || wideKind === 'about');
+    var cur = avail[slideIdx];
+    all.forEach(function (s) { s.classList.toggle('on', s === cur); });
+    // בשקופיות רחבות — מסתירים את התמונות בצדדים כדי לתת מקום
+    var k = cur && cur.dataset.slide;
+    $('welcome').classList.toggle('wide', k === 'event' || k === 'about');
+    clearTimeout(slideTimer);
+    slideTimer = setTimeout(nextSlide, (Number(cur && cur.dataset.dur) || 9) * 1000);
   }
+
   function renderWelcomeLists() {
     renderPromos();
     var won = gifts.filter(function (g) { return g.winnerName && g.id !== hideWin; }).sort(function (a, b) { return b.wonAt - a.wonAt; }).slice(0, 7);
@@ -85,7 +90,15 @@
   function qrSvg(text) {
     try { var q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; }
   }
-  function shortLink(l) { return String(l || '').replace(/^https?:\/\//, '').replace(/\/$/, ''); }
+  // קישור נדרים פלוס ארוך (matara.pro/...mosad=1234) → nedar.im/1234; אחרת מקצרים לתצוגה
+  function nedarimId(l) { var m = String(l || '').match(/matara\.pro\/nedarimplus\/[^?]*\?(?:[^#]*&)?mosad=(\d+)/i); return m ? m[1] : ''; }
+  function qrLink(l) { var id = nedarimId(l); return id ? 'https://nedar.im/' + id : l; }
+  function shortLink(l) {
+    var id = nedarimId(l);
+    if (id) return 'nedar.im/' + id;
+    var s = String(l || '').replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
+    return s.length > 30 ? s.slice(0, 28) + '…' : s;
+  }
 
   /* ---------------- פרסומונים: ריבוע לכל קבוצת הגרלות (עד 3 בכל שקופית) ---------------- */
   var promoKey = '';
@@ -102,27 +115,28 @@
     var note = grp.items[0].note, link = grp.items[0].link;
     return '<div class="promo-card"><span class="pc-k">הגרלה נוספת</span><h3>' + esc(grp.title) + '</h3><ul>' + items + '</ul>' +
       ((note || link) ? '<div class="pc-note">' + (note ? '<div>📢 ' + esc(note) + '</div>' : '') +
-        (link ? '<div class="pc-qr"><span class="q">' + qrSvg(link) + '</span><span class="t"><b>סרקו להצטרפות</b><i dir="ltr">' + esc(shortLink(link)) + '</i></span></div>' : '') + '</div>' : '') + '</div>';
+        (link ? '<div class="pc-qr"><span class="q">' + qrSvg(qrLink(link)) + '</span><span class="t"><b>סרקו להצטרפות</b><i dir="ltr">' + esc(shortLink(link)) + '</i></span></div>' : '') + '</div>' : '') + '</div>';
   }
   function renderPromos() {
     var groups = HG.groups(gifts);
     var key = JSON.stringify(groups.map(function (g) { return [g.title, g.items.map(function (x) { return [x.name, x.details, x.note, x.link, x.id === hideWin ? '' : x.winnerName]; })]; }));
     if (key === promoKey) return;
     promoKey = key;
-    var box = document.querySelector('.slides');
-    var wasOn = document.querySelector('.slide.on[data-slide="promo"]');
-    Array.prototype.forEach.call(document.querySelectorAll('.slide[data-slide="promo"]'), function (el) { el.remove(); });
-    var anchor = document.querySelector('.slide[data-slide="guests"]');
-    for (var i = 0; i < groups.length; i += 3) {
-      var page = groups.slice(i, i + 3);
-      var el = document.createElement('div');
-      el.className = 'slide' + (wasOn && i === 0 ? ' on' : '');
-      el.dataset.slide = 'promo';
-      el.innerHTML = '<div class="kicker">' + (groups.length > 1 ? 'ההגרלות הערב' : 'הערב בהתוועדות') + '</div>' +
-        '<h1 class="gold-text promo-head">' + (i === 0 ? 'הגרלות חג הגאולה' : 'ועוד הגרלות') + '</h1>' +
-        '<div class="promo-grid">' + page.map(promoCard).join('') + '</div>';
-      box.insertBefore(el, anchor);
-    }
+    var main = groups.filter(function (g) { return !g.extra; })[0];
+    $('event-card').innerHTML = main ? promoCard(main).replace(/^<div class="promo-card main">|<\/div>$/g, '') : '';
+    // פירוט ההגרלות של המוסדות (שמאל השקופית)
+    $('about-draws').innerHTML = groups.filter(function (g) { return g.extra; }).map(function (g) {
+      var note = g.items[0].note, link = g.items[0].link;
+      return '<div class="ad-card"><span class="pc-k">הגרלה נוספת</span><h3>' + esc(g.title) + '</h3><ul>' +
+        g.items.map(function (x) {
+          var w = x.winnerName && x.id !== hideWin;
+          return '<li' + (w ? ' class="done"' : '') + '><i>' + (w ? '★' : '🎁') + '</i><div>' + esc(x.name) +
+            (w ? '<small>זכה/תה: ' + esc(x.winnerName) + '</small>' : (x.details ? '<small>' + esc(x.details) + '</small>' : '')) + '</div></li>';
+        }).join('') + '</ul>' +
+        (note ? '<div class="ad-note">📢 ' + esc(note) + '</div>' : '') +
+        (link ? '<div class="pc-qr"><span class="q">' + qrSvg(qrLink(link)) + '</span><span class="t"><b>סרקו להצטרפות</b><i dir="ltr">' + esc(shortLink(link)) + '</i></span></div>' : '') +
+        '</div>';
+    }).join('');
   }
 
   /* ---------------- לוח המתנות והזוכים ---------------- */
@@ -136,7 +150,7 @@
 
     $('panel').innerHTML = HG.groups(gifts).map(function (grp) {
       return '<div class="pgroup">' + (grp.extra ? '<h3><em>הגרלה נוספת</em>' + esc(grp.title) + '</h3>' + (grp.items[0].note ? '<div class="pnote">📢 ' + esc(grp.items[0].note) + '</div>' : '') +
-        (grp.items[0].link ? '<div class="plink"><span class="q">' + qrSvg(grp.items[0].link) + '</span><span><b>סרקו להצטרפות</b><i dir="ltr">' + esc(shortLink(grp.items[0].link)) + '</i></span></div>' : '') : '<h3>ההגרלה הגדולה</h3>') +
+        (grp.items[0].link ? '<div class="plink"><span class="q">' + qrSvg(qrLink(grp.items[0].link)) + '</span><span><b>סרקו להצטרפות</b><i dir="ltr">' + esc(shortLink(grp.items[0].link)) + '</i></span></div>' : '') : '<h3>ההגרלה הגדולה</h3>') +
         grp.items.map(function (g, i) {
           var w = won(g);
           var cls = 'pitem' + (w ? ' won' : '') + (st.giftId === g.id && st.mode !== 'board' ? ' cur' : '') + (fresh.indexOf(g.id) > -1 ? ' fresh' : '');
@@ -524,7 +538,7 @@
     initRays();
     initTickers();
     initSparkles();
-    slideTimer = setInterval(nextSlide, 9000);
+    slideTimer = setTimeout(nextSlide, 9000);
     requestAnimationFrame(frame);
     $('fs').onclick = toggleFs;
     $('stage').addEventListener('dblclick', toggleFs);

@@ -322,3 +322,43 @@ body:hover .fs-btn { opacity: 1; }
 .tkx .tk-move em { color: var(--brown-l); }
 .screen-login { border-color: var(--brown-l); }
 .pitem .wait { display: block; }
+
+/* שקופיות י"ט כסלו */
+.k-slide { gap: 18px; }
+.gold-text.k-big { font-size: 132px; line-height: 1.05; }
+.gold-text.k-mid { font-size: 72px; line-height: 1.1; max-width: 840px; }
+.k-txt { font-size: 38px; font-weight: 700; line-height: 1.45; color: var(--ink); max-width: 840px; }
+.k-txt b { color: var(--brown-d); font-weight: 900; }
+.k-quote { font-family: var(--serif); font-size: 66px; color: var(--brown-d); line-height: 1.15; }
+.k-box { margin-top: 12px; background: linear-gradient(180deg, var(--brown), var(--brown-d)); color: #fdf0cf; border-radius: 30px; padding: 26px 40px; font-size: 42px; font-weight: 700; line-height: 1.4; max-width: 900px; box-shadow: 0 20px 40px -18px rgba(60, 35, 5, .7); }
+.k-box b { color: var(--gold-l); }
+.k-box small { display: block; margin-top: 10px; font-size: 24px; color: #e9d3a3; font-weight: 500; }
+.k-box.small { font-size: 34px; padding: 18px 34px; }
+
+/* הגרלות האירוע + ברקוד לרישום */
+.event-row { display: flex; align-items: stretch; justify-content: center; gap: 40px; margin-top: 6px; }
+.event-row .promo-card { max-width: 820px; flex: 0 1 820px; padding: 30px 40px; }
+.event-row .promo-card h3 { font-size: 60px; }
+.event-row .promo-card li { font-size: 40px; }
+.event-row .promo-card li small { font-size: 24px; }
+.event-qr { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 16px; background: linear-gradient(180deg, var(--brown), var(--brown-d)); border-radius: 30px; padding: 30px 40px; color: #fdf0cf; box-shadow: 0 26px 50px -24px rgba(60, 35, 5, .7); }
+.event-qr .qr-box img { width: 300px; height: 300px; }
+.event-qr b { font-family: var(--serif); font-weight: 400; font-size: 52px; color: var(--gold-l); }
+.event-qr span { font-size: 30px; font-weight: 700; line-height: 1.35; }
+
+/* מוסדות: ימין מודעה + טקסט, שמאל פירוט ההגרלות */
+.about-row { gap: 30px; align-items: stretch; }
+.about-row img { height: 640px; }
+.about-mid { width: 440px; align-content: center; }
+.about-draws { width: 660px; display: grid; gap: 16px; align-content: center; }
+.ad-card { background: linear-gradient(180deg, #fffdf6, #f7ecd0); border: 3px solid var(--brown-l); border-radius: 28px; padding: 20px 26px; text-align: right; box-shadow: 0 22px 44px -22px rgba(90, 60, 15, .6); }
+.ad-card .pc-k { display: inline-block; font-size: 20px; font-weight: 900; background: linear-gradient(180deg, var(--brown), var(--brown-d)); color: #fdf0cf; border-radius: 99px; padding: 3px 16px; }
+.ad-card h3 { font-family: var(--serif); font-weight: 400; font-size: 46px; color: var(--brown-d); margin: 8px 0 10px; }
+.ad-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ad-card li { display: flex; gap: 10px; align-items: baseline; font-size: 30px; font-weight: 800; line-height: 1.2; }
+.ad-card li small { display: block; font-size: 21px; color: #8a6a4c; font-weight: 600; }
+.ad-card li.done { color: #0f6a3d; }
+.ad-note { margin-top: 12px; background: linear-gradient(180deg, var(--brown), var(--brown-d)); color: #fdf0cf; border-radius: 16px; padding: 10px 16px; font-size: 24px; font-weight: 800; line-height: 1.3; }
+.ad-card .pc-qr .q svg { width: 140px; height: 140px; }
+.pc-qr .t i, .plink i { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-box { max-width: 820px !important; font-size: 40px; }
