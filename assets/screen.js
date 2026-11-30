@@ -420,6 +420,7 @@
     checkPerf(t);
     if (!document.body.classList.contains('lite')) drawSparkles(t);
     if (!$('board').hidden) { drawCloud(dt); drawPanelScroll(dt, t); }
+    if (finalOn) drawFinalScroll(dt);
     drawTicker(dt);
     drawConfetti(dt, t);
     requestAnimationFrame(frame);
@@ -433,6 +434,8 @@
     var prev = st;
     st = s;
     if (!changed) return;
+    if (finalOn && s.mode !== 'spinning') return;
+    if (finalOn) setFinal(false);
 
     if (s.mode === 'idle') {
       hideWin = null;
@@ -500,6 +503,47 @@
     }
   }
 
+  /* ---------- סיכום הזוכים: 2 דקות אחרי שכל המתנות הוגרלו ---------- */
+  var FINAL_DELAY = 120000, allDoneSince = 0, finalOn = false, fscroll = { y: 0, dir: 1, pause: 5 };
+  function checkFinal() {
+    var done = gifts.length > 0 && gifts.every(function (g) { return g.winnerName; }) && st.mode !== 'spinning';
+    if (!done) { allDoneSince = 0; if (finalOn) setFinal(false); return; }
+    if (!allDoneSince) allDoneSince = Date.now();
+    var lastWin = gifts.reduce(function (m, g) { return Math.max(m, g.wonAt || 0); }, 0);
+    var since = Math.max(Date.now() - allDoneSince, lastWin ? Date.now() - lastWin : 0);
+    if (since >= FINAL_DELAY && !finalOn) setFinal(true);
+    else if (finalOn && renderFinal.key !== giftsKey) renderFinal();
+  }
+  function renderFinal() {
+    renderFinal.key = giftsKey;
+    $('fin-list').innerHTML = HG.groups(gifts).map(function (grp) {
+      return '<div class="pgroup fin-group"><h3>' + (grp.extra ? '<em>הגרלה נוספת</em>' + esc(grp.title) : 'ההגרלה הגדולה') + '</h3>' +
+        grp.items.map(function (g) {
+          return '<div class="pitem won"><div class="n">' + esc(g.order) + '</div><div class="g"><b>' + esc(g.name) + '</b>' +
+            '<span class="w">' + esc(g.winnerName) + (g.winnerNum ? '<i>כרטיס #' + esc(g.winnerNum) + '</i>' : '') + '</span></div></div>';
+        }).join('') + '</div>';
+    }).join('');
+    fscroll = { y: 0, dir: 1, pause: 6 };
+    $('fin-list').scrollTop = 0;
+  }
+  function setFinal(on) {
+    finalOn = on;
+    document.body.classList.toggle('final', on);
+    $('final').hidden = !on;
+    if (on) { renderFinal(); hideReveal(); $('welcome').hidden = true; $('board').hidden = true; }
+    else applyState(Object.assign({}, st, { v: -1 }));
+    updateTkh();
+  }
+  function drawFinalScroll(dt) {
+    var list = $('fin-list'), max = list.scrollHeight - list.clientHeight;
+    if (max <= 4) return;
+    if (fscroll.pause > 0) { fscroll.pause -= dt; return; }
+    fscroll.y += fscroll.dir * 45 * dt;
+    if (fscroll.y >= max) { fscroll.y = max; fscroll.dir = -1; fscroll.pause = 6; }
+    if (fscroll.y <= 0) { fscroll.y = 0; fscroll.dir = 1; fscroll.pause = 6; }
+    list.scrollTop = fscroll.y;
+  }
+
   function poll() {
     HG.api('screenData').then(function (res) {
       document.body.classList.toggle('hide-count', !!(res.settings && res.settings.showCount === false));
@@ -519,6 +563,7 @@
       if (giftsChanged || before !== st.v) {
         renderPanel(); renderWelcomeLists();
       }
+      checkFinal();
     }).catch(function () {}).finally(function () { setTimeout(poll, POLL_MS); });
   }
 
