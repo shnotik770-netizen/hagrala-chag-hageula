@@ -328,10 +328,35 @@
       document.body.classList.toggle('reg-closed', closed);
       $('closed-box').hidden = !closed;
       $('order-form').hidden = closed;
-      document.querySelectorAll('a[href="#order-form"]').forEach(function (a) {
-        a.setAttribute('href', closed ? '#buy' : '#order-form');
+      var results = closed && res.results && res.results.length ? res.results : null;
+      renderResults(results);
+      document.querySelectorAll('a[href="#order-form"], a[href="#buy"], a[href="#results"]').forEach(function (a) {
+        a.setAttribute('href', results ? '#results' : (closed ? '#buy' : '#order-form'));
       });
     }).catch(function () {});
+  }
+
+  /* ---------------- תוצאות ההגרלה (כשההרשמה סגורה ויש זוכים) ---------------- */
+  function escH(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function renderResults(list) {
+    var sec = $('results');
+    if (!sec) return;
+    sec.hidden = !list;
+    if (!list) return;
+    var groups = [], map = {};
+    list.forEach(function (r) {
+      var k = r.extra || '';
+      if (!map[k]) { map[k] = { title: k, items: [] }; groups.push(map[k]); }
+      map[k].items.push(r);
+    });
+    groups.sort(function (a, b) { return (a.title ? 1 : 0) - (b.title ? 1 : 0); });
+    $('results-list').innerHTML = groups.map(function (g) {
+      return '<div class="res-group"><h3>' + (g.title ? '<em>הגרלה נוספת</em>' + escH(g.title) : 'ההגרלה הגדולה') + '</h3>' +
+        g.items.map(function (r) {
+          return '<div class="res-item"><div class="res-gift">🎁 ' + escH(r.gift) + (r.details ? '<small>' + escH(r.details) + '</small>' : '') + '</div>' +
+            '<div class="res-win">🏆 <b>' + escH(r.name) + '</b>' + (r.num ? '<span>כרטיס #' + escH(r.num) + '</span>' : '') + '</div></div>';
+        }).join('') + '</div>';
+    }).join('');
   }
 
   /* ---------------- אתחול ---------------- */

@@ -210,3 +210,14 @@ body:hover .fs-btn { opacity: 1; }
 .promo-card .pc-note { margin-top: auto; padding-top: 16px; }
 .promo-card .pc-note div { background: #fff1c4; border: 2px dashed var(--gold); border-radius: 16px; padding: 10px 16px; font-size: 26px; font-weight: 900; color: var(--maroon-d); line-height: 1.25; }
 .promo-card.main { border-color: #e2ae45; box-shadow: 0 0 0 8px rgba(246, 221, 153, .25), 0 30px 60px -20px rgba(0, 0, 0, .7); }
+
+/* ברקוד להצטרפות להגרלה נוספת */
+.pc-qr { display: flex; align-items: center; gap: 16px; margin-top: 12px; background: #fff; border: 2px solid var(--gold); border-radius: 18px; padding: 10px 14px; }
+.pc-qr .q svg, .plink .q svg { display: block; width: 150px; height: 150px; }
+.pc-qr .t b { display: block; font-size: 30px; color: var(--maroon); font-weight: 900; }
+.pc-qr .t i { display: block; font-style: normal; font-size: 22px; color: #3a4a80; font-weight: 700; }
+.plink { display: flex; align-items: center; gap: 12px; margin: 0 6px 10px; background: #fff; border: 2px solid var(--gold); border-radius: 14px; padding: 6px 10px; }
+.plink .q svg { width: 96px; height: 96px; }
+.plink b { display: block; font-size: 22px; color: var(--maroon); font-weight: 900; }
+.plink i { display: block; font-style: normal; font-size: 17px; color: #3a4a80; font-weight: 700; }
+.promo-card .pc-note .pc-qr { background: #fff; border: 2px solid var(--gold); border-style: solid; padding: 10px 14px; font-size: inherit; }

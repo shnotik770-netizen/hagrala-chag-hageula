@@ -79,6 +79,12 @@
     }).join('');
   }
 
+  /* ---------------- ברקוד מקישור ---------------- */
+  function qrSvg(text) {
+    try { var q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; }
+  }
+  function shortLink(l) { return String(l || '').replace(/^https?:\/\//, '').replace(/\/$/, ''); }
+
   /* ---------------- פרסומונים: ריבוע לכל קבוצת הגרלות (עד 3 בכל שקופית) ---------------- */
   var promoKey = '';
   function promoCard(grp) {
@@ -91,13 +97,14 @@
       return '<div class="promo-card main"><span class="pc-k">ההגרלה הגדולה</span><h3>הגרלת הענק</h3><ul>' + items + '</ul>' +
         '<div class="pc-note"><div>🎟️ כרטיס הגרלה 25 ₪ — באתר ובכניסה לאולם</div></div></div>';
     }
-    var note = grp.items[0].note;
+    var note = grp.items[0].note, link = grp.items[0].link;
     return '<div class="promo-card"><span class="pc-k">הגרלה נוספת</span><h3>' + esc(grp.title) + '</h3><ul>' + items + '</ul>' +
-      (note ? '<div class="pc-note"><div>📢 ' + esc(note) + '</div></div>' : '') + '</div>';
+      ((note || link) ? '<div class="pc-note">' + (note ? '<div>📢 ' + esc(note) + '</div>' : '') +
+        (link ? '<div class="pc-qr"><span class="q">' + qrSvg(link) + '</span><span class="t"><b>סרקו להצטרפות</b><i dir="ltr">' + esc(shortLink(link)) + '</i></span></div>' : '') + '</div>' : '') + '</div>';
   }
   function renderPromos() {
     var groups = HG.groups(gifts);
-    var key = JSON.stringify(groups.map(function (g) { return [g.title, g.items.map(function (x) { return [x.name, x.details, x.note, x.id === hideWin ? '' : x.winnerName]; })]; }));
+    var key = JSON.stringify(groups.map(function (g) { return [g.title, g.items.map(function (x) { return [x.name, x.details, x.note, x.link, x.id === hideWin ? '' : x.winnerName]; })]; }));
     if (key === promoKey) return;
     promoKey = key;
     var box = document.querySelector('.slides');
@@ -126,7 +133,8 @@
     knownWinners = winnersNow;
 
     $('panel').innerHTML = HG.groups(gifts).map(function (grp) {
-      return '<div class="pgroup">' + (grp.extra ? '<h3><em>הגרלה נוספת</em>' + esc(grp.title) + '</h3>' + (grp.items[0].note ? '<div class="pnote">📢 ' + esc(grp.items[0].note) + '</div>' : '') : '<h3>ההגרלה הגדולה</h3>') +
+      return '<div class="pgroup">' + (grp.extra ? '<h3><em>הגרלה נוספת</em>' + esc(grp.title) + '</h3>' + (grp.items[0].note ? '<div class="pnote">📢 ' + esc(grp.items[0].note) + '</div>' : '') +
+        (grp.items[0].link ? '<div class="plink"><span class="q">' + qrSvg(grp.items[0].link) + '</span><span><b>סרקו להצטרפות</b><i dir="ltr">' + esc(shortLink(grp.items[0].link)) + '</i></span></div>' : '') : '<h3>ההגרלה הגדולה</h3>') +
         grp.items.map(function (g, i) {
           var w = won(g);
           var cls = 'pitem' + (w ? ' won' : '') + (st.giftId === g.id && st.mode !== 'board' ? ' cur' : '') + (fresh.indexOf(g.id) > -1 ? ' fresh' : '');

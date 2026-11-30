@@ -420,3 +420,17 @@ tr:hover td { background: #fffaf0; }
 .quick-go { display: block; margin-top: 10px; text-align: center; text-decoration: none; font-weight: 900; color: var(--gold-l); background: linear-gradient(135deg, var(--maroon), var(--maroon-d)); border-radius: 12px; padding: 10px 12px; }
 .quick-go small { display: block; font-weight: 500; font-size: 12px; color: #f3dcc0; }
 .quick-go:hover { filter: brightness(1.1); }
+
+/* תוצאות ההגרלה בדף הרישום */
+.results-sec { background: linear-gradient(180deg, #fff8e8, #f6ead0); }
+.results { display: grid; gap: 18px; max-width: 860px; margin: 0 auto; }
+.res-group { background: #fff; border: 2px solid var(--gold); border-radius: 22px; padding: 18px 20px; box-shadow: 0 18px 40px -26px rgba(79, 6, 17, .5); }
+.res-group h3 { margin: 0 0 10px; color: var(--maroon); font-size: 22px; display: flex; gap: 10px; align-items: center; }
+.res-group h3 em { font-style: normal; font-size: 13px; background: var(--maroon); color: var(--gold-l); padding: 2px 10px; border-radius: 99px; }
+.res-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
+.res-item:first-of-type { border-top: 0; }
+.res-gift { font-weight: 700; }
+.res-gift small { display: block; color: var(--muted); font-weight: 500; font-size: 13px; }
+.res-win { font-size: 18px; }
+.res-win b { color: #0f6a3d; font-size: 20px; }
+.res-win span { margin-right: 8px; font-size: 13px; color: #fff; background: var(--maroon); border-radius: 8px; padding: 2px 8px; font-weight: 800; }

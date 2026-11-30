@@ -87,6 +87,7 @@
         ? '<h4 class="xhead"><em>הגרלה נוספת</em>' + esc(grp.title) + '<span class="pool">' + poolLabel(grp.items) + '</span>' +
           '<span class="xtools"><button data-xedit="' + esc(grp.title) + '">✎ עריכה</button><button data-xadd="' + esc(grp.title) + '">+ מתנה</button></span></h4>' +
           (grp.items[0].note ? '<div class="xnote">📢 ' + esc(grp.items[0].note) + '</div>' : '') +
+          (grp.items[0].link ? '<div class="xnote xlink">🔗 <a href="' + esc(grp.items[0].link) + '" target="_blank" rel="noopener" dir="ltr">' + esc(grp.items[0].link.replace(/^https?:\/\//, '')) + '</a> — ברקוד מוצג במסך</div>' : '') +
           '<div class="xedit" data-xform="' + esc(grp.title) + '" hidden></div>'
         : '<h4>ההגרלה הגדולה (לפי התוכנית)</h4>';
       return '<div class="grp">' + head + grp.items.map(function (g, i) {
@@ -150,6 +151,7 @@
     editingId = 'x:' + title;
     box.innerHTML = '<div class="field"><label>כותרת ההגרלה (מופיעה על המסך)</label><input class="xe-title" maxlength="60" value="' + esc(title) + '"></div>' +
       '<div class="field"><label>הודעה למסך <small class="hint">(מופיעה מתחת לכותרת ובפס השמות; ריק = בלי הודעה)</small></label><textarea class="xe-note" rows="2" maxlength="200" placeholder="למשל: עדיין אפשר להצטרף להגרלה — גשו לנציג בכניסה">' + esc(items[0].note || '') + '</textarea></div>' +
+      '<div class="field"><label>קישור להצטרפות <small class="hint">(ייווצר ממנו ברקוד על המסך; ריק = בלי ברקוד)</small></label><input class="xe-link" dir="ltr" maxlength="200" placeholder="nedar.im/7008079" value="' + esc(items[0].link || '') + '"></div>' +
       '<p class="hint">לכל מתנה בהגרלה הזאת יכולה להיות רשימת שמות משלה — עורכים אותה ב-✎ שליד המתנה.</p>' +
       '<label class="xe-all"><input type="checkbox" class="xe-apply"> להחיל רשימת שמות אחת על כל המתנות בהגרלה הזאת</label>' +
       '<div class="xe-all-box" hidden>' + poolEditorHtml(items[0].pool) + '</div>' +
@@ -162,7 +164,7 @@
 
   function saveExtraEdit(title, btn) {
     var box = document.querySelector('.xedit[data-xform="' + CSS.escape(title) + '"]');
-    var payload = { oldTitle: title, title: box.querySelector('.xe-title').value, note: box.querySelector('.xe-note').value };
+    var payload = { oldTitle: title, title: box.querySelector('.xe-title').value, note: box.querySelector('.xe-note').value, link: box.querySelector('.xe-link').value };
     if (box.querySelector('.xe-apply').checked) {
       var pn = readPoolEditor(box);
       if (pn === null) return;
@@ -323,7 +325,7 @@
       if (useList && names.length < 2) return toast('יש להדביק לפחות 2 שמות (או לבחור "מכל כרטיסי ההגרלה").', true);
       var giftsList = lines('x-gifts');
       if (!giftsList.length) return toast('יש להזין לפחות מתנה אחת.', true);
-      call('extraCreate', { title: $('x-title').value, gifts: giftsList, names: names, note: $('x-note').value })
+      call('extraCreate', { title: $('x-title').value, gifts: giftsList, names: names, note: $('x-note').value, link: $('x-link').value })
         .then(function () { $('extra-form').reset(); syncSrc(); $('x-count').textContent = ''; $('extra-card').open = false; toast('ההגרלה הנוספת נוצרה — היא מופיעה ברשימה'); })
         .catch(fail);
     });

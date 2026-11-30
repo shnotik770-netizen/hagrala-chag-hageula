@@ -48,7 +48,7 @@ HEADERS[SHEETS.TICKETS] = ['מס\' כרטיס', 'תאריך', 'שם על הכר�
 HEADERS[SHEETS.ORDERS] = ['מס\' הזמנה', 'מזהה לקוח', 'נוצר', 'סטטוס', 'כמות', 'סכום', 'שם המשלם', 'טלפון', 'אימייל', 'ת"ז', 'שמות (JSON)', 'קופון', 'מזהה עסקה בנדרים', 'שולם בתאריך', 'כרטיסים', 'הערה'];
 HEADERS[SHEETS.COUPONS] = ['שם המורשה', 'קוד קופון', 'מגבלת כרטיסים', 'פעיל', 'נוצר'];
 HEADERS[SHEETS.LOG] = ['זמן', 'סוג', 'פרטים'];
-HEADERS[SHEETS.GIFTS] = ['מזהה', 'סדר', 'שם המתנה', 'פירוט', 'הגרלה נוספת', 'רשימת שמות (JSON)', 'מס\' כרטיס זוכה', 'שם הזוכה', 'זמן הזכייה', 'הודעה למסך'];
+HEADERS[SHEETS.GIFTS] = ['מזהה', 'סדר', 'שם המתנה', 'פירוט', 'הגרלה נוספת', 'רשימת שמות (JSON)', 'מס\' כרטיס זוכה', 'שם הזוכה', 'זמן הזכייה', 'הודעה למסך', 'קישור להצטרפות'];
 
 // עמודות בלשונית הזמנות (מבוסס 1)
 var O = { ID: 1, CLIENT: 2, CREATED: 3, STATUS: 4, QTY: 5, AMOUNT: 6, NAME: 7, PHONE: 8, EMAIL: 9, ZEOUT: 10, NAMES: 11, COUPON: 12, TXID: 13, PAID_AT: 14, TICKETS: 15, NOTE: 16 };
@@ -202,7 +202,19 @@ function fmtDate_(d) {
 }
 
 function publicConfig_() {
-  return { ok: true, price: CONFIG.TICKET_PRICE, maxTickets: CONFIG.MAX_TICKETS_PER_ORDER, open: isOpen_(), closedMessage: closedMessage_() };
+  var open = isOpen_();
+  var res = { ok: true, price: CONFIG.TICKET_PRICE, maxTickets: CONFIG.MAX_TICKETS_PER_ORDER, open: open, closedMessage: closedMessage_() };
+  // כשההרשמה סגורה וכבר יש זוכים — מציגים בדף הרישום את תוצאות ההגרלה (שם + מס' כרטיס בלבד)
+  if (!open) {
+    try {
+      var st = drawState_();
+      var won = gifts_().filter(function (g) {
+        return g.winnerName && !(st.mode === 'spinning' && st.giftId === g.id);
+      }).map(function (g) { return { gift: g.name, details: g.details, extra: g.extra, name: g.winnerName, num: g.winnerNum }; });
+      if (won.length) res.results = won;
+    } catch (e) { /* בלי תוצאות */ }
+  }
+  return res;
 }
 
 /** האם ההרשמה פתוחה (נשלט מממשק הניהול). */
@@ -665,7 +677,7 @@ function adminResendSms_(body) {
 // מתנות בלשונית "מתנות". מצב ההגרלה החי ב-Script property בשם DRAW_STATE.
 // מסך ההגרלה ודף הביצוע דוגמים את drawData כל כשנייה וחצי.
 
-var G = { ID: 1, ORDER: 2, NAME: 3, DETAILS: 4, EXTRA: 5, POOL: 6, WIN_NUM: 7, WIN_NAME: 8, WON_AT: 9, NOTE: 10 };
+var G = { ID: 1, ORDER: 2, NAME: 3, DETAILS: 4, EXTRA: 5, POOL: 6, WIN_NUM: 7, WIN_NAME: 8, WON_AT: 9, NOTE: 10, LINK: 11 };
 
 function seedGifts_() {
   var sh = sheet_(SHEETS.GIFTS);
@@ -688,6 +700,7 @@ function gifts_() {
       details: String(r[G.DETAILS - 1]).replace(/^'/, ''), extra: String(r[G.EXTRA - 1]).replace(/^'/, ''), pool: pool,
       winnerNum: r[G.WIN_NUM - 1] === '' ? '' : String(r[G.WIN_NUM - 1]), winnerName: String(r[G.WIN_NAME - 1]).replace(/^'/, ''),
       note: String(r[G.NOTE - 1] == null ? '' : r[G.NOTE - 1]).replace(/^'/, ''),
+      link: String(r[G.LINK - 1] == null ? '' : r[G.LINK - 1]).replace(/^'/, ''),
       wonAt: r[G.WON_AT - 1] instanceof Date ? r[G.WON_AT - 1].getTime() : (Number(r[G.WON_AT - 1]) || 0)
     };
   });
@@ -696,9 +709,19 @@ function gifts_() {
   return list;
 }
 
-/** לשונית מתנות שנוצרה לפני שנוספה עמודת "הודעה למסך" — משלימים כותרת */
+/** לשונית מתנות שנוצרה לפני שנוספו עמודות "הודעה למסך" / "קישור להצטרפות" — משלימים כותרות */
 function ensureNoteHeader_(sh) {
   if (!sh.getRange(1, G.NOTE).getValue()) sh.getRange(1, G.NOTE).setValue('הודעה למסך').setFontWeight('bold');
+  if (!sh.getRange(1, G.LINK).getValue()) sh.getRange(1, G.LINK).setValue('קישור להצטרפות').setFontWeight('bold');
+}
+
+/** קישור להצטרפות: מוסיפים https:// אם חסר, ובודקים שזו כתובת אתר תקינה. ריק = בלי קישור. */
+function cleanLink_(v) {
+  var s = String(v == null ? '' : v).trim().slice(0, 200);
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  if (!/^https?:\/\/[^\s"'<>]+\.[^\s"'<>]+$/i.test(s)) throw userError_('הקישור להצטרפות אינו תקין.');
+  return s;
 }
 
 function giftsChanged_() {
@@ -820,15 +843,16 @@ function giftSave_(body) {
   } else {
     var all = gifts_();
     var max = all.reduce(function (m, x) { return Math.max(m, x.order); }, 0);
-    var extra = clean_(body.extra, 60), pool = '', note = '';
+    var extra = clean_(body.extra, 60), pool = '', note = '', link = '';
     if (extra) {
       var sib = all.filter(function (x) { return x.extra === extra; })[0];
       if (!sib) throw userError_('ההגרלה הנוספת לא נמצאה.');
       pool = hasNames ? poolCell_(body.names) : (sib.pool && sib.pool.length ? JSON.stringify(sib.pool) : '');
       note = sib.note || '';
+      link = sib.link || '';
     }
     ensureNoteHeader_(sh);
-    sh.appendRow([uuid_().slice(0, 10), max + 1, safeCell_(name), safeCell_(details), safeCell_(extra), pool, '', '', '', safeCell_(note)]);
+    sh.appendRow([uuid_().slice(0, 10), max + 1, safeCell_(name), safeCell_(details), safeCell_(extra), pool, '', '', '', safeCell_(note), link]);
   }
   giftsChanged_();
   return { ok: true, gifts: gifts_() };
@@ -885,7 +909,8 @@ function extraCreate_(body) {
   var max = gifts_().reduce(function (m, g) { return Math.max(m, g.order); }, 0);
   var pool = names.length ? JSON.stringify(names) : '';
   var note = clean_(body.note, 200);
-  var rows = giftNames.map(function (n, i) { return [uuid_().slice(0, 10), max + 1 + i, safeCell_(n), '', safeCell_(title), pool, '', '', '', safeCell_(note)]; });
+  var link = cleanLink_(body.link);
+  var rows = giftNames.map(function (n, i) { return [uuid_().slice(0, 10), max + 1 + i, safeCell_(n), '', safeCell_(title), pool, '', '', '', safeCell_(note), link]; });
   ensureNoteHeader_(sheet_(SHEETS.GIFTS));
   var sh = sheet_(SHEETS.GIFTS);
   sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
@@ -908,12 +933,14 @@ function extraUpdate_(body) {
   if (setPool && st.mode === 'spinning' && mine.some(function (g) { return g.id === st.giftId; })) throw userError_('אי אפשר לערוך בזמן שמגרילים בהגרלה הזאת.');
   var sh = sheet_(SHEETS.GIFTS);
   var setNote = typeof body.note === 'string', note = setNote ? clean_(body.note, 200) : '';
-  if (setNote) ensureNoteHeader_(sh);
+  var setLink = typeof body.link === 'string', link = setLink ? cleanLink_(body.link) : '';
+  if (setNote || setLink) ensureNoteHeader_(sh);
   mine.forEach(function (g) {
     var r = giftRow_(g.id);
     sh.getRange(r, G.EXTRA).setValue(safeCell_(title));
     if (setPool) sh.getRange(r, G.POOL).setValue(pool);
     if (setNote) sh.getRange(r, G.NOTE).setValue(safeCell_(note));
+    if (setLink) sh.getRange(r, G.LINK).setValue(link);
   });
   giftsChanged_();
   return { ok: true, gifts: gifts_() };
