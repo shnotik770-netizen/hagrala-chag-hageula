@@ -77,6 +77,7 @@ function doPost(e) {
       case 'orderStatus': return json_(orderStatus_(body));
       case 'clientConfirm': return json_(clientConfirm_(body));
       case 'adminLogin': return json_(adminLogin_(body));
+      case 'ticketEdit': return json_(ticketEdit_(body));
       case 'adminData': requireAdmin_(body); return json_(adminData_());
       case 'adminAddCoupon': requireAdmin_(body); return json_(adminAddCoupon_(body));
       case 'adminToggleCoupon': requireAdmin_(body); return json_(adminToggleCoupon_(body));
@@ -423,6 +424,73 @@ function issueTickets_(orderId, method, ref, pricePerTicket) {
   var range = out.length === 1 ? '#' + out[0].ticketNum : '#' + out[0].ticketNum + '-' + out[out.length - 1].ticketNum;
   setOrderFields_(orderId, function (row) { row[O.TICKETS - 1] = range; });
   return out;
+}
+
+/** תיקון שם או מחיקה של כרטיס שנרשם בטעות.
+ *  מנהל — תמיד. נציג ברישום המהיר — רק כרטיסים של הרישום שהוא עצמו ביצע (לפי clientToken), ועד דקה מסיום הרישום. */
+var TICKET_EDIT_WINDOW_MS = 75 * 1000; // דקה + מרווח לזמן התקשורת
+function ticketEdit_(body) {
+  var num = String(body.ticketNum || '').replace(/\D/g, '');
+  if (!num) throw userError_('חסר מספר כרטיס.');
+  var del = body.remove === true || body.remove === 'true';
+  var name = del ? '' : clean_(body.name, 60);
+  if (!del && !name) throw userError_('נא להזין שם לכרטיס.');
+  var admin = isAdmin_(body);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = sheet_(SHEETS.TICKETS);
+    var last = sh.getLastRow();
+    var r = 0;
+    if (last >= 2) {
+      var nums = sh.getRange(2, 1, last - 1, 1).getValues();
+      for (var i = nums.length - 1; i >= 0; i--) if (String(nums[i][0]) === num) { r = i + 2; break; }
+    }
+    if (!r) throw userError_('הכרטיס #' + num + ' לא נמצא (אולי כבר נמחק).');
+    var row = sh.getRange(r, 1, 1, HEADERS[SHEETS.TICKETS].length).getValues()[0];
+    var short = String(row[10]);
+    if (!admin) {
+      var orow = body.clientToken ? findOrderRow_(O.CLIENT, String(body.clientToken)) : null;
+      var order = orow ? getOrder_(orow) : null;
+      if (!order || order.id.slice(0, 8) !== short) throw userError_('אין הרשאה לשנות את הכרטיס הזה.');
+      var t0 = Math.max(new Date(order.row[O.CREATED - 1]).getTime() || 0, new Date(order.row[O.PAID_AT - 1]).getTime() || 0);
+      if (Date.now() - t0 > TICKET_EDIT_WINDOW_MS) throw userError_('עברה יותר מדקה מסיום הרישום — לתיקון יש לפנות למנהל.');
+      if (del && Number(row[9]) > 0) throw userError_('כרטיס ששולם באשראי אפשר למחוק רק דרך מנהל.');
+    }
+    var won = gifts_().filter(function (g) { return g.winnerNum === num; });
+    if (del && won.length) throw userError_('הכרטיס #' + num + ' זכה במתנה — אי אפשר למחוק אותו. קודם יש לבטל את הזכייה.');
+    var oldName = String(row[2]).replace(/^'/, '');
+    if (del) sh.deleteRow(r);
+    else {
+      sh.getRange(r, 3).setValue(safeCell_(name));
+      if (won.length) {
+        var gs = sheet_(SHEETS.GIFTS);
+        won.forEach(function (g) { var gr = giftRow_(g.id); if (gr) gs.getRange(gr, G.WIN_NAME).setValue(safeCell_(name)); });
+        giftsChanged_();
+      }
+    }
+    // עדכון ההזמנה: שמות, כמות והערה
+    var osh = sheet_(SHEETS.ORDERS), olast = osh.getLastRow();
+    if (olast >= 2 && short) {
+      var ids = osh.getRange(2, O.ID, olast - 1, 1).getValues();
+      for (var j = ids.length - 1; j >= 0; j--) {
+        if (String(ids[j][0]).slice(0, 8) !== short) continue;
+        var left = ticketsForOrder_(String(ids[j][0]));
+        setOrderFields_(String(ids[j][0]), function (orow2) {
+          orow2[O.NAMES - 1] = JSON.stringify(left.map(function (t) { return t.ticketName; }));
+          orow2[O.QTY - 1] = left.length;
+          orow2[O.NOTE - 1] = String(orow2[O.NOTE - 1] || '') + ' | ' + fmtDate_(new Date()) + ' ' + (admin ? 'מנהל' : 'נציג') + ': ' +
+            (del ? 'נמחק כרטיס #' + num + ' (' + oldName + ')' : 'תוקן #' + num + ' "' + oldName + '" ← "' + name + '"');
+        });
+        break;
+      }
+    }
+    log_(del ? 'ticket_delete' : 'ticket_edit', (admin ? 'admin' : 'rep') + ' #' + num + ' ' + oldName + (del ? '' : ' -> ' + name));
+  } finally {
+    lock.releaseLock();
+  }
+  participantsChanged_();
+  return { ok: true, ticketNum: num, removed: del, name: name };
 }
 
 function ticketsForOrder_(orderId) {

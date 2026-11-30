@@ -180,7 +180,9 @@
         '</b></td><td>' + esc(x.payerName) + '</td><td class="ltr">' + esc(x.phone) + '</td><td style="font-size:12px">' + esc(x.email || '-') +
         '</td><td>' + (cp ? '<a class="pill cp quick-pill" title="רישום מהיר בקוד הזה" href="quick.html?c=' + encodeURIComponent(String(x.ref).toUpperCase()) + '">' +
           esc(owners[String(x.ref).toUpperCase()] || 'קוד מורשה') + ' ⚡</a>' : '<span class="pill cc">אשראי</span>') + '</td><td>' + esc(x.amount) + ' ₪</td>' +
-        '<td><button class="btn light" style="padding:4px 8px;font-size:12px" data-sms="' + esc(x.order) + '" title="שליחת SMS חוזרת למזמין">SMS</button></td></tr>';
+        '<td style="white-space:nowrap"><button class="btn light" style="padding:4px 8px;font-size:12px" data-sms="' + esc(x.order) + '" title="שליחת SMS חוזרת למזמין">SMS</button> ' +
+        '<button class="btn light" style="padding:4px 8px;font-size:12px" data-tedit="' + esc(x.ticketNum) + '" data-tname="' + esc(x.ticketName) + '" title="תיקון השם על הכרטיס">✎</button> ' +
+        '<button class="btn light" style="padding:4px 8px;font-size:12px;color:var(--err)" data-tdel="' + esc(x.ticketNum) + '" data-tname="' + esc(x.ticketName) + '" title="מחיקת הכרטיס">🗑</button></td></tr>';
     }).join('') || '<tr><td colspan="9">אין עדיין כרטיסים.</td></tr>';
   }
 
@@ -208,6 +210,15 @@
       if (ref === null) return;
       b.disabled = true;
       api('adminApproveOrder', { orderId: b.dataset.approve, reference: ref }).then(load).catch(function (er) { alertBox(er.message); b.disabled = false; });
+    } else if (b.dataset.tedit) {
+      var nn = window.prompt('תיקון השם על כרטיס #' + b.dataset.tedit + ':', b.dataset.tname || '');
+      if (nn === null || !nn.trim() || nn.trim() === b.dataset.tname) return;
+      b.disabled = true;
+      api('ticketEdit', { ticketNum: b.dataset.tedit, name: nn.trim() }).then(load).catch(function (er) { alertBox(er.message); b.disabled = false; });
+    } else if (b.dataset.tdel) {
+      if (!window.confirm('למחוק את כרטיס #' + b.dataset.tdel + ' (' + (b.dataset.tname || '') + ')? הכרטיס ייצא מההגרלה ואי אפשר לשחזר.')) return;
+      b.disabled = true;
+      api('ticketEdit', { ticketNum: b.dataset.tdel, remove: true }).then(load).catch(function (er) { alertBox(er.message); b.disabled = false; });
     } else if (b.dataset.sms) {
       if (!window.confirm('לשלוח שוב SMS עם כל כרטיסי ההזמנה למזמין?')) return;
       b.disabled = true;

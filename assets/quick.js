@@ -13,8 +13,8 @@
 
   function toast(msg, err) {
     var t = $('toast');
-    t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false;
-    clearTimeout(toast.tm); toast.tm = setTimeout(function () { t.hidden = true; }, err ? 5000 : 2600);
+    t.textContent = msg; t.className = 'toast top' + (err ? ' err' : ''); t.hidden = false;
+    clearTimeout(toast.tm); toast.tm = setTimeout(function () { t.hidden = true; }, err ? 5000 : 3000);
   }
 
   /* ---------------- כמות ושמות ---------------- */
@@ -48,15 +48,18 @@
 
   function payMode() { return $('pay-cc').checked; }
 
+  function shekel(n) { return Number(n).toLocaleString('he-IL') + ' ₪'; }
   function updateButton() {
     $('pay-toggle').classList.toggle('on', payMode());
     $('submit-text').textContent = payMode()
-      ? 'המשך לתשלום באשראי • ' + (qty * PRICE) + ' ₪'
-      : 'רישום ' + qty + (qty === 1 ? ' כרטיס' : ' כרטיסים') + ' ללא חיוב';
+      ? 'המשך לתשלום באשראי • ' + shekel(qty * PRICE)
+      : 'רישום ' + qty + (qty === 1 ? ' כרטיס' : ' כרטיסים') + ' בקוד • ' + shekel(qty * PRICE);
+    $('qsum').innerHTML = 'סה״כ: <b>' + qty + '</b> ' + (qty === 1 ? 'כרטיס' : 'כרטיסים') + ' × ' + PRICE + ' ₪ = <b class="amt">' + shekel(qty * PRICE) + '</b>' +
+      (payMode() ? ' <span>• חיוב באשראי</span>' : ' <span>• בקוד מורשה, ללא חיוב באשראי</span>');
   }
 
   function renderUsage() {
-    $('owner-usage').textContent = 'נרשמו בקוד עד כה: ' + used + (limit ? ' מתוך ' + limit : '') + ' כרטיסים';
+    $('owner-usage').textContent = 'נרשמו בקוד עד כה: ' + used + (limit ? ' מתוך ' + limit : '') + ' כרטיסים • ' + shekel(used * PRICE);
   }
 
   /* ---------------- ולידציה ---------------- */
@@ -107,22 +110,91 @@
     setBusy(true, 'רושם…');
     HG.api('createOrder', data).then(function (res) {
       used += res.tickets.length; sCount += res.tickets.length;
-      addLog(data, res.tickets, false);
-      toast('✓ נרשמו ' + res.tickets.length + ' כרטיסים ל' + data.payerName);
+      addLog(data, res.tickets, false, res.clientToken);
+      toast('✓ נרשמו ' + res.tickets.length + ' כרטיסים ל' + data.payerName + ' • ' + shekel(res.tickets.length * PRICE));
       resetForm();
     }).catch(function (er) { showError(er.message); }).finally(function () { setBusy(false); });
   }
 
-  function addLog(data, tickets, paid) {
-    var nums = (tickets || []).map(function (t) { return '#' + t.ticketNum; });
+  var EDIT_MS = 60 * 1000;
+  function ticketRow(t) {
+    return '<div class="lt" data-num="' + esc(t.ticketNum) + '"><span class="ln">#' + esc(t.ticketNum) + '</span><span class="lname">' + esc(t.ticketName) + '</span>' +
+      '<span class="lact"><button type="button" class="tbtn" data-tedit title="תיקון השם">✎</button><button type="button" class="tbtn del" data-tdel title="מחיקת הכרטיס">🗑</button></span></div>';
+  }
+  function addLog(data, tickets, paid, token) {
+    var n = data.ticketNames.length;
     var div = document.createElement('div');
     div.className = 'log-item flash' + (paid ? ' paid' : '');
-    div.innerHTML = '<b>' + esc(data.payerName) + '</b> • ' + data.ticketNames.length + ' כרט\' ' + (paid ? '💳 אשראי' : '') +
-      '<div class="nums">' + (nums.length ? esc(nums.join(' ')) : 'ממתין לאישור — יישלח ב-SMS') + '</div>';
+    div.dataset.token = token || '';
+    div.dataset.paid = paid ? '1' : '';
+    div.innerHTML = '<b>' + esc(data.payerName) + '</b> • ' + n + ' כרט\' • ' + shekel(n * PRICE) + ' ' + (paid ? '💳 אשראי' : '') +
+      (tickets && tickets.length ? '<div class="ltickets">' + tickets.map(ticketRow).join('') + '</div><div class="ltimer"></div>'
+        : '<div class="nums">ממתין לאישור — יישלח ב-SMS</div>');
     $('log').insertBefore(div, $('log').firstChild);
+    if (tickets && tickets.length) startEditWindow(div);
     $('s-count').textContent = sCount;
     $('s-paid').textContent = sPaid;
+    $('s-sum').textContent = shekel((sCount + sPaid) * PRICE);
     renderUsage();
+  }
+  // מנהל — אפשר לתקן תמיד. נציג — דקה מסיום הרישום.
+  function startEditWindow(div) {
+    if (isAdmin) { div.querySelector('.ltimer').textContent = '✎ אפשר לתקן או למחוק כרטיס (מנהל)'; return; }
+    var end = Date.now() + EDIT_MS;
+    (function tick() {
+      var left = Math.ceil((end - Date.now()) / 1000);
+      var tm = div.querySelector('.ltimer');
+      if (left <= 0) { div.classList.add('locked'); if (tm) tm.textContent = 'לתיקון נוסף יש לפנות למנהל'; return; }
+      if (tm && !div.querySelector('.lt.editing')) tm.textContent = '⏱ אפשר לתקן או למחוק עוד ' + left + ' שניות';
+      setTimeout(tick, 1000);
+    })();
+  }
+  function ticketAction(btn) {
+    var row = btn.closest('.lt'), item = btn.closest('.log-item');
+    if (!row || !item || item.classList.contains('locked')) return;
+    var num = row.dataset.num, nameEl = row.querySelector('.lname');
+    if (btn.hasAttribute('data-tedit')) {
+      if (row.classList.contains('editing')) return;
+      row.classList.add('editing');
+      var old = nameEl.textContent;
+      nameEl.innerHTML = '<input class="lin" maxlength="60" value="' + esc(old) + '">';
+      row.querySelector('.lact').innerHTML = '<button type="button" class="tbtn ok" data-tsave>✓</button><button type="button" class="tbtn" data-tcancel>✕</button>';
+      row.dataset.old = old;
+      var inp = nameEl.querySelector('input'); inp.focus(); inp.select();
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); row.querySelector('[data-tsave]').click(); } if (e.key === 'Escape') row.querySelector('[data-tcancel]').click(); });
+    } else if (btn.hasAttribute('data-tcancel')) {
+      restore(row, row.dataset.old);
+    } else if (btn.hasAttribute('data-tsave')) {
+      var v = nameEl.querySelector('input').value.trim();
+      if (!v) return toast('נא להזין שם', true);
+      btn.disabled = true;
+      HG.api('ticketEdit', { ticketNum: num, name: v, clientToken: item.dataset.token })
+        .then(function (res) { restore(row, res.name); toast('✓ כרטיס #' + num + ' תוקן'); })
+        .catch(function (er) { btn.disabled = false; toast(er.message, true); });
+    } else if (btn.hasAttribute('data-tdel')) {
+      if (row.classList.contains('confirm')) return;
+      row.classList.add('confirm');
+      row.dataset.act = row.querySelector('.lact').innerHTML;
+      row.querySelector('.lact').innerHTML = '<span class="ask">למחוק?</span><button type="button" class="tbtn del" data-tdelyes>כן</button><button type="button" class="tbtn" data-tdelno>לא</button>';
+    } else if (btn.hasAttribute('data-tdelno')) {
+      row.classList.remove('confirm'); row.querySelector('.lact').innerHTML = row.dataset.act;
+    } else if (btn.hasAttribute('data-tdelyes')) {
+      btn.disabled = true;
+      HG.api('ticketEdit', { ticketNum: num, remove: true, clientToken: item.dataset.token })
+        .then(function () {
+          row.classList.add('gone'); row.querySelector('.lact').innerHTML = '<span class="ask">נמחק</span>';
+          if (item.dataset.paid) sPaid--; else { sCount--; used--; }
+          $('s-count').textContent = sCount; $('s-paid').textContent = sPaid; $('s-sum').textContent = shekel((sCount + sPaid) * PRICE);
+          renderUsage();
+          toast('✓ כרטיס #' + num + ' נמחק');
+        })
+        .catch(function (er) { btn.disabled = false; toast(er.message, true); });
+    }
+  }
+  function restore(row, name) {
+    row.classList.remove('editing');
+    row.querySelector('.lname').textContent = name;
+    row.querySelector('.lact').innerHTML = '<button type="button" class="tbtn" data-tedit title="תיקון השם">✎</button><button type="button" class="tbtn del" data-tdel title="מחיקת הכרטיס">🗑</button>';
   }
 
   function resetForm() {
@@ -193,7 +265,7 @@
     $('pay-modal').classList.remove('open');
     frame.src = 'about:blank';
     sPaid += lastData.ticketNames.length;
-    addLog(lastData, tickets, true);
+    addLog(lastData, tickets, true, clientToken);
     toast('✓ התשלום התקבל — ממשיכים ברישום המהיר');
     setBusy(false);
     resetForm();
@@ -237,6 +309,7 @@
       if (i > -1 && i < fields.length - 1) { e.preventDefault(); fields[i + 1].focus(); }
     });
     $('pay-close').onclick = closePayment;
+    $('log').addEventListener('click', function (e) { var b = e.target.closest('.tbtn'); if (b) ticketAction(b); });
     if (isAdmin) {
       HG.bindLogin(start);
     } else {
