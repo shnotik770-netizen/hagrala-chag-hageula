@@ -161,12 +161,29 @@
         }).join('') + '</div>';
     }).join('');
 
+    panelFocusUntil = 0;
     var focus = document.querySelector('.pitem.cur') || (fresh.length && document.querySelector('.pitem[data-id="' + fresh[0] + '"]'));
     if (!focus && st.mode === 'board') focus = document.querySelector('.pitem:not(.won)');
     if (focus) {
       var list = $('panel');
       list.scrollTo({ top: Math.max(0, focus.offsetTop - list.clientHeight / 2 + focus.offsetHeight / 2), behavior: 'smooth' });
+      panelFocusUntil = performance.now() + (document.querySelector('.pitem.cur') ? 1e9 : 8000);
     }
+  }
+
+  /* גלילה אוטומטית של רשימת המתנות כשהיא ארוכה מהמסגרת: יורדת לאט, נחה, וחוזרת למעלה */
+  var panelFocusUntil = 0, pscroll = { y: 0, dir: 1, pause: 3 };
+  function drawPanelScroll(dt, t) {
+    var list = $('panel');
+    if (!list || $('board').hidden) return;
+    if (document.querySelector('.pitem.cur') || t < panelFocusUntil) { pscroll.y = list.scrollTop; pscroll.pause = 2; return; }
+    var max = list.scrollHeight - list.clientHeight;
+    if (max <= 4) return;
+    if (pscroll.pause > 0) { pscroll.pause -= dt; return; }
+    pscroll.y += pscroll.dir * 40 * dt;
+    if (pscroll.y >= max) { pscroll.y = max; pscroll.dir = -1; pscroll.pause = 3; }
+    if (pscroll.y <= 0) { pscroll.y = 0; pscroll.dir = 1; pscroll.pause = 4; }
+    list.scrollTop = pscroll.y;
   }
 
   /* ---------------- ענן השמות ---------------- */
@@ -402,7 +419,7 @@
     lastT = t;
     checkPerf(t);
     if (!document.body.classList.contains('lite')) drawSparkles(t);
-    if (!$('board').hidden) drawCloud(dt);
+    if (!$('board').hidden) { drawCloud(dt); drawPanelScroll(dt, t); }
     drawTicker(dt);
     drawConfetti(dt, t);
     requestAnimationFrame(frame);

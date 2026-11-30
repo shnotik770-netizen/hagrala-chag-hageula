@@ -842,8 +842,15 @@ function giftSave_(body) {
     if (hasNames && g && g.extra) sh.getRange(row, G.POOL).setValue(poolCell_(body.names));
   } else {
     var all = gifts_();
-    var max = all.reduce(function (m, x) { return Math.max(m, x.order); }, 0);
     var extra = clean_(body.extra, 60), pool = '', note = '', link = '';
+    // מקום המתנה החדשה: מיד אחרי המתנה האחרונה של אותה קבוצה (ההגרלה הגדולה / אותה הגרלה נוספת),
+    // והמתנות שאחריה זזות מקום אחד — כדי שמתנה להגרלה הגדולה לא תופיע אחרי ההגרלות הנוספות
+    var same = all.filter(function (x) { return x.extra === extra; });
+    var max = (same.length ? same : all).reduce(function (m, x) { return Math.max(m, x.order); }, 0);
+    var after = all.filter(function (x) { return x.order > max; });
+    if (after.length) {
+      after.forEach(function (x) { var r = giftRow_(x.id); if (r) sh.getRange(r, G.ORDER).setValue(x.order + 1); });
+    }
     if (extra) {
       var sib = all.filter(function (x) { return x.extra === extra; })[0];
       if (!sib) throw userError_('ההגרלה הנוספת לא נמצאה.');
