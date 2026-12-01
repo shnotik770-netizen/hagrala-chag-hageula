@@ -330,8 +330,14 @@
       $('order-form').hidden = closed;
       var results = closed && res.results && res.results.length ? res.results : null;
       renderResults(results);
+      document.body.classList.toggle('has-results', !!results);
       document.querySelectorAll('a[href="#order-form"], a[href="#buy"], a[href="#results"]').forEach(function (a) {
         a.setAttribute('href', results ? '#results' : (closed ? '#buy' : '#order-form'));
+        // כשיש תוצאות — הכפתורים בראש הדף מובילים לרשימת הזוכים
+        if (a.classList.contains('btn-buy') || a.classList.contains('btn-gold')) {
+          if (!a.dataset.orig) a.dataset.orig = a.innerHTML;
+          a.innerHTML = results ? (a.classList.contains('btn-buy') ? '🏆 רשימת הזוכים' : '🏆 לחצו כאן לרשימת הזוכים <span aria-hidden="true">←</span>') : a.dataset.orig;
+        }
       });
     }).catch(function () {});
   }
