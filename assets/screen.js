@@ -9,7 +9,62 @@
   var participants = [], knownWinners = null;
   var sawSpin = {};          // giftId → המסך הזה ראה את הערבוב (כדי להציג האטה דרמטית)
   var revealing = false;
-  var hideWin = null;        // מתנה שמגרילים/חושפים עכשיו — הזוכה שלה לא מוצג ברשימה עד סוף החשיפה
+  var hideWin = null;
+  var clockOff = 0, scfg = { winnerSec: 120, autoNext: false, autoNextSec: 20 }, phase = '';
+  function sNow() { return Date.now() + clockOff; }
+  function nextGift() { return gifts.filter(function (x) { return !x.winnerName; })[0] || null; }
+  function lastWon() {
+    return gifts.filter(function (x) { return x.winnerName && x.id !== hideWin; })
+      .sort(function (a, b) { return (b.wonAt || 0) - (a.wonAt || 0); })[0] || null;
+  }
+  /* פס קטן בתחתית: "ההגרלה הבאה" (כשהזוכה מוצג) או "ההגרלה הקודמת" (כשההגרלה הבאה במרכז) */
+  function setMini(kind, g, winner) {
+    var on = !!g;
+    $('mini').hidden = !on;
+    $('board').classList.toggle('has-mini', on);
+    if (!on) return;
+    $('mini-k').textContent = kind === 'next' ? 'ההגרלה הבאה' : 'ההגרלה הקודמת';
+    $('mini-t').textContent = (g.extra ? g.extra + ' • ' : '') + g.name;
+    $('mini-w').textContent = kind === 'prev' && winner ? '🏆 ' + winner : '';
+  }
+  /* ההגרלה הבאה בגדול, הכרטיסים לא זזים עד שההגרלה מתחילה בפועל */
+  function showNext(next) {
+    hideReveal(); slotHide();
+    $('board').classList.add('waiting');
+    $('now-k').textContent = next ? (next.extra ? 'ההגרלה הבאה • ' + next.extra : 'ההגרלה הבאה') : 'ההגרלה הסתיימה';
+    $('now-gift').textContent = next ? next.name : 'מזל טוב לכל הזוכים!';
+    $('now-d').textContent = next ? (next.details || '') : '';
+    buildCloud(poolFor(next));
+    omega = 0; omegaTarget = 0;
+    $('cloud').classList.remove('spin');
+    $('pill').textContent = ''; $('pill').className = 'status-pill';
+    var prev = lastWon();
+    setMini('prev', prev, prev && prev.winnerName);
+  }
+  /* בדיקה כל חצי שנייה: ספירה לאחור, ומעבר מהזוכה להגרלה הבאה אחרי X שניות */
+  function phaseTick() {
+    if ($('board').hidden || finalOn) return;
+    var now = sNow();
+    if (st.mode === 'spinning' && st.stopAt && !revealing) {
+      var left = Math.ceil((st.stopAt - now) / 1000);
+      $('pill').textContent = left > 0 ? 'מערבבים… ' + left : 'בוחרים…';
+      return;
+    }
+    if (st.mode === 'result' && st.winner && !revealing && st.at) {
+      var next = nextGift();
+      if (now - st.at >= scfg.winnerSec * 1000 && next) {
+        if (phase !== 'next') { phase = 'next'; showNext(next); }
+      } else if (phase !== 'win') {
+        phase = 'win';
+        setMini('next', next);
+      }
+      if (phase === 'next' && scfg.autoNext && next) {
+        var l2 = Math.ceil((st.at + (scfg.winnerSec + scfg.autoNextSec) * 1000 - now) / 1000);
+        $('pill').textContent = l2 > 0 ? 'ההגרלה מתחילה בעוד ' + l2 + ' שניות' : 'מתחילים…';
+        $('pill').className = 'status-pill';
+      }
+    }
+  }        // מתנה שמגרילים/חושפים עכשיו — הזוכה שלה לא מוצג ברשימה עד סוף החשיפה
 
   /* ---------------- התאמת הבמה למסך ---------------- */
   function fit() {
@@ -436,6 +491,9 @@
     if (!changed) return;
     if (finalOn && s.mode !== 'spinning') return;
     if (finalOn) setFinal(false);
+    phase = '';
+    $('board').classList.remove('waiting');
+    setMini(null);
 
     if (s.mode === 'idle') {
       hideWin = null;
@@ -449,15 +507,7 @@
     if (s.mode === 'board' || !g) {
       revealing = false;
       hideWin = null;
-      hideReveal(); slotHide();
-      var next = gifts.filter(function (x) { return !x.winnerName; })[0];
-      $('now-k').textContent = next ? 'המתנה הבאה' : 'ההגרלה הסתיימה';
-      $('now-gift').textContent = next ? next.name : 'מזל טוב לכל הזוכים!';
-      $('now-d').textContent = next ? (next.extra ? 'הגרלה נוספת • ' + next.extra : next.details) : '';
-      buildCloud(poolFor(next));
-      omegaTarget = .12;
-      $('cloud').classList.remove('spin');
-      $('pill').textContent = '';
+      showNext(nextGift());
       return;
     }
 
@@ -493,12 +543,14 @@
           if (st.v === s.v) {
             $('cloud').classList.remove('spin'); showReveal(g, w, true);
             hideWin = null; renderPanel(); renderWelcomeLists(); // רק עכשיו הזוכה נכנס לרשימה
+            phaseTick();
           }
         });
       } else {
         hideWin = null;
         $('cloud').classList.remove('spin');
         showReveal(g, w, false);
+        phaseTick();
       }
     }
   }
@@ -544,8 +596,46 @@
     list.scrollTop = fscroll.y;
   }
 
+  /* ---------- מבזק: מתנה / הגרלה שנוספה תוך כדי ---------- */
+  var knownIds = null, flashQ = [], flashBusy = false;
+  function detectNewGifts() {
+    var ids = {};
+    gifts.forEach(function (g) { ids[g.id] = 1; });
+    if (knownIds) {
+      var fresh = gifts.filter(function (g) { return !knownIds[g.id]; });
+      if (fresh.length) {
+        var byGroup = {};
+        fresh.forEach(function (g) { var k = g.extra || ''; (byGroup[k] = byGroup[k] || []).push(g); });
+        Object.keys(byGroup).forEach(function (k) {
+          var list = byGroup[k], isNewDraw = k && !gifts.some(function (g) { return g.extra === k && knownIds[g.id]; });
+          flashQ.push({
+            k: isNewDraw ? 'נוספה הגרלה חדשה!' : (list.length > 1 ? 'נוספו מתנות חדשות להגרלה!' : 'נוספה מתנה חדשה להגרלה!'),
+            t: isNewDraw ? k : list.map(function (g) { return g.name; }).join(' • '),
+            d: isNewDraw ? list.map(function (g) { return g.name; }).join(' • ') : (k ? k : 'ההגרלה הגדולה')
+          });
+        });
+        showFlash();
+      }
+    }
+    knownIds = ids;
+  }
+  function showFlash() {
+    if (flashBusy || !flashQ.length) return;
+    flashBusy = true;
+    var f = flashQ.shift();
+    $('fl-k').textContent = f.k; $('fl-t').textContent = f.t; $('fl-d').textContent = f.d;
+    var el = $('flash');
+    el.hidden = false; el.classList.remove('out'); void el.offsetWidth; el.classList.add('in');
+    setTimeout(function () {
+      el.classList.remove('in'); el.classList.add('out');
+      setTimeout(function () { el.hidden = true; el.classList.remove('out'); flashBusy = false; showFlash(); }, 700);
+    }, 12000);
+  }
+
   function poll() {
     HG.api('screenData').then(function (res) {
+      if (res.serverNow) clockOff = res.serverNow - Date.now();
+      if (res.settings && res.settings.winnerSec) scfg = { winnerSec: res.settings.winnerSec, autoNext: !!res.settings.autoNext, autoNextSec: res.settings.autoNextSec || 20 };
       document.body.classList.toggle('hide-count', !!(res.settings && res.settings.showCount === false));
       var hideNames = !!(res.settings && res.settings.showNames === false);
       var wasHidden = document.body.classList.contains('hide-names');
@@ -556,6 +646,7 @@
       var giftsChanged = key !== giftsKey;
       gifts = res.gifts;
       giftsKey = key;
+      if (giftsChanged) detectNewGifts();
       var before = st.v;
       applyState(res.state);
       // הזוכה החדש נכנס לרשימה רק אחרי החשיפה
@@ -564,6 +655,7 @@
         renderPanel(); renderWelcomeLists();
       }
       checkFinal();
+      phaseTick();
     }).catch(function () {}).finally(function () { setTimeout(poll, POLL_MS); });
   }
 
@@ -587,6 +679,7 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) keepAwake(); });
     loadNames();
     poll();
+    setInterval(phaseTick, 500);
   }
 
   function toggleFs() {

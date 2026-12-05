@@ -53,9 +53,19 @@
           <div><b>כרטיס שזכה</b><span>חל על ההגרלות הבאות, גם בהגרלות הנוספות</span></div>
           <div class="seg small"><button type="button" data-set="repeatWinners" data-val="0" id="s-rep-off">יוצא מההגרלה</button><button type="button" data-set="repeatWinners" data-val="1" id="s-rep-on">נשאר בהגרלה</button></div>
         </div>
+        <div class="set-row timing">
+          <div class="tm-head"><b>⏱ סדר ההגרלה</b><span>ההגרלה נעצרת לבד אחרי הזמן שנקבע; הזוכה מוצג בגדול, ואחר כך ההגרלה הבאה עוברת למרכז המסך.</span></div>
+          <label class="tm"><span>משך כל הגרלה (שניות)</span><input type="number" min="0" max="600" id="t-spin"><i>0 = עצירה ידנית</i></label>
+          <label class="tm"><span>הזוכה מוצג בגדול (שניות)</span><input type="number" min="5" max="1800" id="t-winner"><i>120 = 2 דקות</i></label>
+          <label class="tm"><span>SMS לזוכה אחרי (דקות)</span><input type="number" min="0" max="240" id="t-sms"><i>זכייה שבוטלה — לא נשלח</i></label>
+          <div class="tm tm-auto"><span>התחלה אוטומטית של ההגרלה הבאה</span>
+            <div class="seg small"><button type="button" data-set="autoNext" data-val="0" id="s-auto-off">לא — אני מתחיל</button><button type="button" data-set="autoNext" data-val="1" id="s-auto-on">כן, אחת אחרי השנייה</button></div></div>
+          <label class="tm" id="t-autonext-box"><span>ההגרלה הבאה מוצגת לפני שמתחילה (שניות)</span><input type="number" min="3" max="600" id="t-autonext"></label>
+          <div class="tm-save"><button type="button" class="btn maroon" id="t-save" hidden>💾 שמירת זמנים</button></div>
+        </div>
         <div class="set-row">
-          <div><b>📱 SMS לזוכים</b><span>נשלח אוטומטית לזוכה כשממשיכים הלאה (חזרה ללוח / הגרלה הבאה). זכייה שבוטלה — לא נשלח.</span></div>
-          <button type="button" class="btn light" id="win-sms-all" style="flex:0 0 auto">שליחה לזוכים שעוד לא קיבלו</button>
+          <div><b>📱 SMS לזוכים</b><span>נשלח אוטומטית לפי הזמן שנקבע למעלה. אפשר גם לשלוח עכשיו לכל מי שעוד לא קיבל.</span></div>
+          <button type="button" class="btn light" id="win-sms-all" style="flex:0 0 auto">שליחה עכשיו לזוכים שעוד לא קיבלו</button>
         </div>
       </div>
 
@@ -65,12 +75,15 @@
         <h2 id="live-gift"></h2>
         <div class="roller" id="roller"></div>
         <button type="button" class="stop-btn" id="stop-btn">✋ עצור ובחר זוכה!</button>
+        <div class="live-timer" id="live-timer"></div>
         <div class="live-win" id="live-win" hidden>
           <small>הזוכה:</small>
           <b id="lw-name"></b>
           <span id="lw-num"></span>
+          <div class="live-info" id="live-info"></div>
           <div class="live-actions">
-            <button type="button" class="btn maroon" id="lw-next">המשך ללוח ההגרלה ←</button>
+            <button type="button" class="btn maroon" id="lw-go" hidden></button>
+            <button type="button" class="btn light" id="lw-next">ההגרלה הבאה למרכז המסך ←</button>
             <button type="button" class="btn light" id="lw-redo" title="למשל כשהזוכה לא נמצא באולם">ביטול הזכייה והגרלה חוזרת</button>
           </div>
         </div>

@@ -574,8 +574,8 @@ function smsText_(order, tickets) {
 }
 
 /* ---------- SMS לזוכים ----------
- * ההודעה לא נשלחת ברגע הזכייה אלא כשממשיכים הלאה (חזרה ללוח, הגרלה הבאה, מסך הפתיחה) —
- * כך שאם מבטלים זכייה ומגרילים שוב (הזוכה לא באולם), הוא לא מקבל הודעה בטעות. */
+ * ההודעה נשלחת X דקות אחרי הזכייה (הגדרה smsMin, ברירת מחדל 5) — כך שאם מבטלים זכייה ומגרילים שוב
+ * (הזוכה לא באולם), הוא לא מקבל הודעה בטעות. השליחה מתבצעת בבדיקה התקופתית (drawTick_). */
 function sendSmsTo_(phone, message) {
   var token = prop_('YEMOT_TOKEN');
   if (!token || !phone) return false;
@@ -616,19 +616,38 @@ function sendWinSms_(g) {
   return ok ? 'sent' : 'fail';
 }
 
-/** שליחת ה-SMS שממתין מהזכייה האחרונה (אם הזכייה לא בוטלה). */
-function flushWinSms_() {
-  var id = prop_('WIN_SMS_PENDING');
-  if (!id) return 'skip';
-  PropertiesService.getScriptProperties().deleteProperty('WIN_SMS_PENDING');
-  giftsChanged_();
-  try { return sendWinSms_(findGift_(id)); } catch (e) { log_('sms_error', 'flush: ' + e.message); return 'fail'; }
+function winSmsDue_() { try { return JSON.parse(prop_('WIN_SMS_DUE') || '{}'); } catch (e) { return {}; } }
+function setWinSmsDue_(m) {
+  var props = PropertiesService.getScriptProperties();
+  if (Object.keys(m).length) props.setProperty('WIN_SMS_DUE', JSON.stringify(m)); else props.deleteProperty('WIN_SMS_DUE');
+}
+function queueWinSms_(giftId) {
+  var m = winSmsDue_();
+  m[giftId] = Date.now() + drawSettings_().smsMin * 60000;
+  setWinSmsDue_(m);
+}
+function unqueueWinSms_(giftId) {
+  var m = winSmsDue_();
+  if (m[giftId]) { delete m[giftId]; setWinSmsDue_(m); }
 }
 
-/** כפתור בדף ההגרלה: SMS לכל הזוכים שעוד לא קיבלו. */
+/** שליחת הודעות שהגיע זמנן (אם הזכייה לא בוטלה). */
+function flushDueWinSms_(force) {
+  var m = winSmsDue_(), now = Date.now();
+  var ids = Object.keys(m).filter(function (id) { return force || m[id] <= now; });
+  if (!ids.length) return [];
+  ids.forEach(function (id) { delete m[id]; });
+  setWinSmsDue_(m);
+  giftsChanged_();
+  return ids.map(function (id) {
+    try { return sendWinSms_(findGift_(id)); } catch (e) { log_('sms_error', 'due: ' + e.message); return 'fail'; }
+  });
+}
+
+/** כפתור בדף ההגרלה: SMS עכשיו לכל הזוכים שעוד לא קיבלו (כולל אלה שממתינים לזמן השליחה). */
 function winSmsAll_() {
   var res = { sent: 0, fail: 0, skip: 0 };
-  res[flushWinSms_()]++;
+  flushDueWinSms_(true).forEach(function (r) { res[r]++; });
   gifts_().forEach(function (g) { if (g.winnerNum) res[sendWinSms_(g)]++; });
   return { ok: true, sent: res.sent, failed: res.fail, smsReady: !!prop_('YEMOT_TOKEN') };
 }
@@ -913,31 +932,82 @@ function participantsChanged_() {
 
 /** הגדרות ההגרלה: showNames — פסי שמות המשתתפים מוצגים במסך; showCount — מספר המשתתפים מוצג;
  *  repeatWinners — כרטיס שזכה נשאר בהגרלה. */
-var DRAW_SETTING_KEYS = { showNames: true, showCount: true, repeatWinners: false };
+/*  spinSec — כמה שניות נמשכת הגרלה עד שהיא נעצרת לבד (0 = עצירה ידנית בלבד);
+ *  winnerSec — כמה זמן הזוכה מוצג בגדול לפני שההגרלה הבאה עוברת למרכז;
+ *  autoNext — ההגרלה הבאה מתחילה לבד; autoNextSec — כמה שניות ההגרלה הבאה מוצגת לפני שהיא מתחילה;
+ *  smsMin — כמה דקות אחרי הזכייה נשלח SMS לזוכה. */
+var DRAW_SETTING_KEYS = { showNames: true, showCount: true, repeatWinners: false, autoNext: false,
+  spinSec: 15, winnerSec: 120, autoNextSec: 20, smsMin: 5 };
+var DRAW_SETTING_RANGE = { spinSec: [0, 600], winnerSec: [5, 1800], autoNextSec: [3, 600], smsMin: [0, 240] };
 
 function drawSettings_() {
   var d = {}, v = {};
   try { v = JSON.parse(prop_('DRAW_SETTINGS') || '{}'); } catch (e) {}
-  Object.keys(DRAW_SETTING_KEYS).forEach(function (k) { d[k] = typeof v[k] === 'boolean' ? v[k] : DRAW_SETTING_KEYS[k]; });
+  Object.keys(DRAW_SETTING_KEYS).forEach(function (k) { d[k] = typeof v[k] === typeof DRAW_SETTING_KEYS[k] ? v[k] : DRAW_SETTING_KEYS[k]; });
   return d;
 }
 
 function saveDrawSettings_(body) {
   var d = drawSettings_();
-  Object.keys(DRAW_SETTING_KEYS).forEach(function (k) { if (typeof body[k] === 'boolean') d[k] = body[k]; });
+  Object.keys(DRAW_SETTING_KEYS).forEach(function (k) {
+    if (typeof DRAW_SETTING_KEYS[k] === 'boolean') { if (typeof body[k] === 'boolean') d[k] = body[k]; return; }
+    if (body[k] === undefined || body[k] === null || body[k] === '') return;
+    var n = Math.round(Number(body[k]));
+    if (isNaN(n)) throw userError_('ערך לא תקין: ' + body[k]);
+    var r = DRAW_SETTING_RANGE[k];
+    d[k] = Math.min(r[1], Math.max(r[0], n));
+  });
   PropertiesService.getScriptProperties().setProperty('DRAW_SETTINGS', JSON.stringify(d));
   log_('draw_settings', JSON.stringify(d));
   return { ok: true, settings: d };
 }
 
 function drawData_(body) {
-  return { ok: true, state: drawState_(), gifts: gifts_(), settings: drawSettings_() };
+  drawTick_();
+  return { ok: true, state: drawState_(), gifts: gifts_(), settings: drawSettings_(), serverNow: Date.now(), smsDue: winSmsDue_() };
 }
 
 /** למסך הציבורי: מצב ההגרלה + המתנות והזוכים (שם ומספר כרטיס בלבד — בלי טלפון/מייל). */
 function screenData_() {
+  drawTick_();
   var ds = drawSettings_();
-  return { ok: true, state: drawState_(), gifts: gifts_(), settings: { showCount: ds.showCount, showNames: ds.showNames } };
+  return { ok: true, state: drawState_(), gifts: gifts_(), serverNow: Date.now(),
+    settings: { showCount: ds.showCount, showNames: ds.showNames, winnerSec: ds.winnerSec, autoNext: ds.autoNext, autoNextSec: ds.autoNextSec } };
+}
+
+/** בדיקה תקופתית — רצה בכל קריאה של המסך / דף הניהול (כל שנייה וחצי):
+ *  עצירה אוטומטית כשנגמר זמן ההגרלה, התחלה אוטומטית של ההגרלה הבאה, ושליחת SMS לזוכים שהגיע זמנם. */
+function drawTick_() {
+  try {
+    var st = drawState_(), now = Date.now();
+    if (st.mode === 'spinning' && st.stopAt && now >= st.stopAt) {
+      drawStop_({ id: st.giftId, auto: true });
+    } else if (st.mode === 'result' && st.at) {
+      var ds = drawSettings_();
+      if (ds.autoNext && now >= st.at + (ds.winnerSec + ds.autoNextSec) * 1000) {
+        var lock = LockService.getScriptLock();
+        if (lock.tryLock(3000)) {
+          try {
+            var cur = drawState_();
+            if (cur.v === st.v) {
+              giftsChanged_();
+              var next = nextGift_();
+              if (next && candidates_(next).length) { drawStart_({ id: next.id, auto: true }); log_('draw_auto_next', next.name); }
+            }
+          } finally { lock.releaseLock(); }
+        }
+      }
+    }
+    if (prop_('WIN_SMS_DUE')) {
+      var l2 = LockService.getScriptLock();
+      if (l2.tryLock(0)) { try { flushDueWinSms_(false); } finally { l2.releaseLock(); } }
+    }
+  } catch (e) { log_('draw_tick_error', e.message); }
+}
+
+/** המתנה הבאה בתור: המספר הנמוך ביותר שעוד לא זכו בה. */
+function nextGift_() {
+  return gifts_().filter(function (g) { return !g.winnerName; })[0] || null;
 }
 
 /** למסך הציבורי: רק השמות שעל הכרטיסים. */
@@ -1043,7 +1113,7 @@ function giftReset_(body) {
   var g = findGift_(body.id);
   if (!g) throw userError_('המתנה לא נמצאה.');
   log_('draw_reset', g.name + ' — בוטלה זכייה של ' + g.winnerName + ' ' + g.winnerNum);
-  if (prop_('WIN_SMS_PENDING') === g.id) PropertiesService.getScriptProperties().deleteProperty('WIN_SMS_PENDING');
+  unqueueWinSms_(g.id);
   sheet_(SHEETS.GIFTS).getRange(giftRow_(g.id), G.WIN_NUM, 1, 3).setValues([['', '', '']]);
   giftsChanged_();
   var st = drawState_();
@@ -1103,17 +1173,21 @@ function extraUpdate_(body) {
 /** מצב המסך: idle = ברוכים הבאים, board = לוח ההגרלה והזוכים. */
 function drawMode_(body) {
   var mode = body.mode === 'board' ? 'board' : 'idle';
-  flushWinSms_();
-  return { ok: true, state: setDrawState_({ mode: mode }) };
+  return { ok: true, state: setDrawState_({ mode: mode, at: Date.now() }) };
 }
 
 function drawStart_(body) {
-  flushWinSms_();
   var g = findGift_(body.id);
   if (!g) throw userError_('המתנה לא נמצאה.');
   if (g.winnerName) throw userError_('במתנה הזאת כבר נבחר זוכה.');
   if (!candidates_(g).length) throw userError_('אין משתתפים שעוד לא זכו להגרלה הזאת.');
-  return { ok: true, state: setDrawState_({ mode: 'spinning', giftId: g.id }) };
+  var sec = drawSettings_().spinSec;
+  if (body.spinSec !== undefined && body.spinSec !== null && body.spinSec !== '') {
+    sec = Math.min(600, Math.max(0, Math.round(Number(body.spinSec)) || 0));
+    if (sec !== drawSettings_().spinSec) saveDrawSettings_({ spinSec: sec }); // הערך האחרון נשמר כברירת מחדל
+  }
+  var now = Date.now();
+  return { ok: true, state: setDrawState_({ mode: 'spinning', giftId: g.id, at: now, spinSec: sec, stopAt: sec ? now + sec * 1000 : 0 }) };
 }
 
 /** רשימת המועמדים למתנה. ברירת מחדל: כרטיס שזכה יוצא מההגרלה (ברשימה נוספת — שם שכבר זכה בה).
@@ -1144,15 +1218,17 @@ function drawStop_(body) {
     var g = findGift_(body.id);
     if (!g) throw userError_('המתנה לא נמצאה.');
     if (g.winnerName) return { ok: true, state: drawState_(), already: true };
+    var cur = drawState_();
+    if (body.auto && !(cur.mode === 'spinning' && cur.giftId === g.id)) return { ok: true, state: cur, already: true };
     var c = candidates_(g);
     if (!c.length) throw userError_('אין משתתפים שעוד לא זכו.');
     var pick = c[Math.floor(secureRandom_() * c.length)];
-    var now = new Date();
+    var now = new Date(Date.now());
     sheet_(SHEETS.GIFTS).getRange(giftRow_(g.id), G.WIN_NUM, 1, 3).setValues([[pick.n, safeCell_(pick.t), now]]);
     giftsChanged_();
     log_('draw_win', g.name + ' (' + (g.extra || 'התוכנית') + '): ' + pick.t + ' ' + pick.n + ' מתוך ' + c.length);
-    if (pick.n) PropertiesService.getScriptProperties().setProperty('WIN_SMS_PENDING', g.id);
-    var st = setDrawState_({ mode: 'result', giftId: g.id, winner: { n: pick.n, t: pick.t } });
+    if (pick.n) queueWinSms_(g.id);
+    var st = setDrawState_({ mode: 'result', giftId: g.id, winner: { n: pick.n, t: pick.t }, at: now.getTime() });
     return { ok: true, state: st, gifts: gifts_() };
   } finally {
     lock.releaseLock();

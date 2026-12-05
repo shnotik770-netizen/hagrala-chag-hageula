@@ -374,3 +374,35 @@ body.final .tickers { display: none; }
 .fin-list .pitem { break-inside: avoid; }
 .fin-list .pitem .g b { font-size: 24px; }
 .fin-list .pitem .w { font-size: 30px; }
+
+/* ===== סדר ההגרלה: ההגרלה הבאה / הקודמת ===== */
+.mini { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 18px; max-width: 96%;
+  padding: 10px 30px; border-radius: 99px; background: rgba(255, 250, 235, .94); border: 3px solid var(--gold); box-shadow: 0 12px 26px rgba(70, 40, 5, .35); white-space: nowrap; }
+.mini small { font-size: 22px; font-weight: 900; color: #fdf0cf; background: linear-gradient(180deg, var(--brown), var(--brown-d)); padding: 3px 16px; border-radius: 99px; }
+.mini b { font-size: 30px; font-weight: 900; color: var(--brown-d); overflow: hidden; text-overflow: ellipsis; }
+.mini span { font-size: 30px; font-weight: 900; color: #1f6b3a; }
+.mini span:empty { display: none; }
+#board.has-mini .status-pill { bottom: 96px; }
+#board.has-mini .reveal { bottom: 80px; }
+#board.has-mini .cloud { bottom: 110px; }
+#board.waiting .now { top: 30px; }
+#board.waiting .now small { font-size: 36px; padding: 6px 34px; }
+#board.waiting .now b { font-size: 104px; }
+#board.waiting .now span { font-size: 34px; }
+#board.waiting .cloud { top: 250px; opacity: .55; }
+
+/* ===== מבזק ===== */
+.flash-news { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: stretch; min-width: 1100px; max-width: 1760px;
+  border-radius: 26px; overflow: hidden; box-shadow: 0 0 0 5px var(--gold), 0 30px 70px rgba(40, 10, 0, .55); background: linear-gradient(180deg, #fffdf6, #f6e6c0); }
+.flash-news .fl-tag { flex: 0 0 auto; display: flex; align-items: center; padding: 0 38px; font-size: 52px; font-weight: 900; color: #fff; background: linear-gradient(180deg, #c4161c, #8a0a10);
+  animation: flashTag .9s ease-in-out infinite alternate; }
+.flash-news .fl-body { flex: 1; padding: 18px 40px 20px; text-align: center; }
+.flash-news small { display: block; font-size: 32px; font-weight: 900; color: #b0161d; }
+.flash-news b { display: block; font-family: var(--serif); font-size: 66px; line-height: 1.15; color: var(--brown-d); }
+.flash-news span { display: block; font-size: 30px; font-weight: 800; color: var(--brown); }
+.flash-news span:empty { display: none; }
+.flash-news.in { animation: flashIn .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+.flash-news.out { animation: flashOut .6s ease-in both; }
+@keyframes flashIn { from { transform: translate(-50%, -160%) scale(.9); opacity: 0; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+@keyframes flashOut { to { transform: translate(-50%, -160%); opacity: 0; } }
+@keyframes flashTag { from { filter: brightness(1); } to { filter: brightness(1.35); } }

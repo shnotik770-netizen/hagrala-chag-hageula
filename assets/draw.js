@@ -4,6 +4,9 @@
   var $ = HG.$, esc = HG.esc;
   var state = { mode: 'idle', v: 0 }, gifts = [], participants = [], settings = { showNames: true, showCount: true, repeatWinners: false };
   var editingId = null, busy = false, pollTimer = null, rollTimer = null;
+  var clockOff = 0, smsDue = {}, timingDirty = false;
+  function sNow() { return Date.now() + clockOff; }
+  function nextGift() { return gifts.filter(function (x) { return !x.winnerName; })[0] || null; }
 
   function toast(msg, err) {
     var t = $('toast');
@@ -17,6 +20,8 @@
     if (res.gifts) gifts = res.gifts;
     if (res.state) state = res.state;
     if (res.settings) settings = res.settings;
+    if (res.serverNow) clockOff = res.serverNow - Date.now();
+    if (res.smsDue) smsDue = res.smsDue;
     render();
   }
 
@@ -35,6 +40,13 @@
     $('s-count-off').classList.toggle('on', !settings.showCount);
     $('s-rep-on').classList.toggle('on', settings.repeatWinners);
     $('s-rep-off').classList.toggle('on', !settings.repeatWinners);
+    $('s-auto-on').classList.toggle('on', !!settings.autoNext);
+    $('s-auto-off').classList.toggle('on', !settings.autoNext);
+    $('t-autonext-box').hidden = !settings.autoNext;
+    if (!timingDirty) {
+      $('t-spin').value = settings.spinSec; $('t-winner').value = settings.winnerSec;
+      $('t-sms').value = settings.smsMin; $('t-autonext').value = settings.autoNextSec;
+    }
     renderLive();
     if (!editingId) renderGroups();
   }
@@ -63,8 +75,36 @@
       var w = state.winner || { t: g.winnerName, n: g.winnerNum };
       $('lw-name').textContent = w.t || '';
       $('lw-num').textContent = w.n ? 'כרטיס #' + w.n : '';
+      var nx = nextGift();
+      $('lw-go').hidden = !nx;
+      if (nx) $('lw-go').textContent = '▶ הגרלת "' + nx.name + '" עכשיו';
+      $('lw-next').hidden = !nx;
     }
+    liveTick();
   }
+
+  /* ספירות לאחור בכרטיס ההגרלה הנוכחית (מתעדכן כל שנייה) */
+  function mmss(sec) { sec = Math.max(0, Math.ceil(sec)); return sec >= 60 ? Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2) + ' דק\'' : sec + ' שנ\''; }
+  function liveTick() {
+    if ($('live').hidden) return;
+    var now = sNow();
+    if (state.mode === 'spinning') {
+      $('live-timer').textContent = state.stopAt ? '⏱ נעצר לבד בעוד ' + mmss((state.stopAt - now) / 1000) + ' — או לחצו לעצור עכשיו' : 'עצירה ידנית';
+      return;
+    }
+    $('live-timer').textContent = '';
+    if (state.mode !== 'result' || !state.at) { $('live-info').textContent = ''; return; }
+    var lines = [], nx = nextGift(), win = settings.winnerSec * 1000;
+    if (nx) {
+      if (now - state.at < win) lines.push('🏆 הזוכה מוצג במסך — ההגרלה הבאה ("' + nx.name + '") תעבור למרכז בעוד ' + mmss((state.at + win - now) / 1000));
+      else lines.push('📺 במסך: ההגרלה הבאה — "' + nx.name + '"');
+      if (settings.autoNext) lines.push('▶ תתחיל אוטומטית בעוד ' + mmss((state.at + win + settings.autoNextSec * 1000 - now) / 1000));
+    } else lines.push('זו הייתה המתנה האחרונה 🎉');
+    var due = smsDue[state.giftId];
+    if (due) lines.push('📱 SMS לזוכה יישלח בעוד ' + mmss((due - now) / 1000));
+    $('live-info').innerHTML = lines.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('');
+  }
+  setInterval(liveTick, 1000);
 
   function startRoll(names) {
     if (rollTimer) return;
@@ -213,7 +253,11 @@
   /* ---------------- פעולות ---------------- */
   function startDraw(id) {
     if (state.mode === 'spinning') return toast('יש הגרלה פעילה — עצרו אותה קודם.', true);
-    call('drawStart', { id: id }).then(function () { window.scrollTo({ top: 0, behavior: 'smooth' }); }).catch(fail);
+    var ans = window.prompt('כמה שניות תימשך ההגרלה? (0 = עצירה ידנית)', String(settings.spinSec));
+    if (ans === null) return;
+    var sec = Number(String(ans).trim() || settings.spinSec);
+    if (!(sec >= 0 && sec <= 600)) return toast('יש להזין מספר שניות בין 0 ל-600.', true);
+    call('drawStart', { id: id, spinSec: Math.round(sec) }).then(function () { window.scrollTo({ top: 0, behavior: 'smooth' }); }).catch(fail);
   }
 
   function stopDraw() {
@@ -246,7 +290,8 @@
         var msgs = {
           showNames: val ? 'רשימת המשתתפים מוצגת על המסך' : 'רשימת המשתתפים הוסתרה מהמסך',
           showCount: val ? 'מספר המשתתפים מוצג על המסך' : 'מספר המשתתפים הוסתר מהמסך',
-          repeatWinners: val ? 'מעכשיו כרטיס שזכה נשאר בהגרלה' : 'מעכשיו כרטיס שזכה יוצא מההגרלה'
+          repeatWinners: val ? 'מעכשיו כרטיס שזכה נשאר בהגרלה' : 'מעכשיו כרטיס שזכה יוצא מההגרלה',
+          autoNext: val ? 'ההגרלות יתחילו אוטומטית אחת אחרי השנייה' : 'כל הגרלה תתחיל רק כשתלחצו'
         };
         toast(msgs[d.set]);
       }).catch(fail);
@@ -335,6 +380,16 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     $('stop-btn').onclick = stopDraw;
+    $('lw-go').onclick = function () { var nx = nextGift(); if (nx) startDraw(nx.id); };
+    ['t-spin', 't-winner', 't-sms', 't-autonext'].forEach(function (id) {
+      $(id).addEventListener('input', function () { timingDirty = true; $('t-save').hidden = false; });
+    });
+    $('t-save').onclick = function () {
+      var b = this; b.disabled = true;
+      call('drawSettings', { spinSec: $('t-spin').value, winnerSec: $('t-winner').value, smsMin: $('t-sms').value, autoNextSec: $('t-autonext').value })
+        .then(function () { timingDirty = false; b.hidden = true; render(); toast('הזמנים נשמרו'); })
+        .catch(fail).finally(function () { b.disabled = false; });
+    };
     $('lw-next').onclick = function () { call('drawMode', { mode: 'board' }).catch(fail); };
     $('lw-redo').onclick = function () {
       var g = findGift(state.giftId);
