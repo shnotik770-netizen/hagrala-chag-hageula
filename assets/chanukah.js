@@ -138,8 +138,8 @@
     return '<g class="fl ' + cls + '" transform="translate(' + x + ' ' + y + ')"><circle class="glow" r="17" cy="-12"/>' +
       '<path class="f1" d="M0 -30 C 7 -20 9 -12 6 -5 C 4 0 -4 0 -6 -5 C -9 -12 -7 -20 0 -30Z"/><path class="f2" d="M0 -19 C 3 -14 4 -9 2.5 -5 C 1 -2 -1 -2 -2.5 -5 C -4 -9 -3 -14 0 -19Z"/></g>';
   }
-  function menorahSvg(k) {
-    var sel = selNight[k.id], g = '';
+  function menorahSvg(k, mini) {
+    var sel = mini ? 0 : selNight[k.id], g = '';
     // זרועות אלכסוניות (כמו בחנוכיה של הרבי) אל הגבעול
     for (var n = 1; n <= 8; n++) {
       var x = CANDLE_X[n], dx = Math.abs(x - 180);
@@ -158,18 +158,23 @@
         '<rect class="cup" x="' + (x - 13) + '" y="92" width="26" height="12" rx="4"/>' +
         '<rect class="cnd" x="' + (x - 5) + '" y="64" width="10" height="28" rx="2"/>' +
         (st === 'off' ? '' : flame(x, 64, st)) +
-        '<text class="num" x="' + x + '" y="102">' + n + '</text>' +
-        '<rect class="hit" x="' + (x - 19) + '" y="20" width="38" height="112"/></g>';
+        '<text class="num" x="' + x + '" y="26">' + n + '</text>' +
+        '<rect class="hit" x="' + (x - 19) + '" y="8" width="38" height="124"/></g>';
     }
-    return '<svg class="menorah" viewBox="0 0 360 244" role="img" aria-label="חנוכיה של ' + esc(k.name) + '">' + g + '</svg>';
+    return '<svg class="menorah' + (mini ? ' mini' : '') + '" viewBox="0 0 360 244" role="img" aria-label="חנוכיה של ' + esc(k.name) + '">' + g + '</svg>';
   }
 
   function showDash(data) {
     D = data;
     if (D.drawAt) drawAt = new Date(D.drawAt).getTime();
+    var first = $('dash').hidden;
     $('auth').hidden = true; $('dash').hidden = false;
     night = Math.max(1, Math.min(D.openNights || 1, night === 1 ? (D.openNights || 1) : night));
     render();
+    if (first) setTimeout(function () {
+      var y = $('dash').getBoundingClientRect().top + window.scrollY - $('cd-bar').offsetHeight - 8;
+      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+    }, 60);
   }
 
   function render() {
@@ -186,18 +191,15 @@
     }).join('');
     $('nh-title').textContent = NIGHT_NAMES[night] + ' • ' + nightDate(night);
 
+    // רשת חנוכיות — חנוכיה לכל ילד (עד 3 בשורה); לחיצה פותחת את הדיווח של אותו ילד
     $('kids').innerHTML = D.kids.map(function (k) {
       var pend = k.status !== 'פעיל';
-      if (!selNight[k.id] || selNight[k.id] > D.openNights) selNight[k.id] = night;
-      var sn = selNight[k.id], r = rep(k, sn);
       var litN = 0; for (var n = 1; n <= 8; n++) if (/lit|full/.test(nightState(k, n))) litN++;
-      return '<div class="kid mkid' + (pend ? ' pending' : '') + '"><div class="kid-h"><b>' + esc(k.name) + '</b><span>' + (pend ? 'ממתין לאישור מנהל' : '🎟 ' + k.tickets + ' כרטיסים • 🕯️ ' + litN + ' נרות דולקים') + '</span></div>' +
-        (pend ? '' : menorahSvg(k) +
-          '<div class="mk-night">' + NIGHT_NAMES[sn] + ' • ' + nightDate(sn) + '</div>' +
-          '<div class="tg">' + TASKS.map(function (t) {
-            return '<button type="button" data-kid="' + esc(k.id) + '" data-sn="' + sn + '" data-t="' + t.k + '" class="' + (r[t.k] ? 'on' : '') + '"' + (D.closed ? ' disabled' : '') + '><i>' + t.i + '</i>' + t.t + '</button>';
-          }).join('') + '</div>') + '</div>';
+      return '<button type="button" class="ktile' + (pend ? ' pending' : '') + '"' + (pend ? ' disabled' : ' data-open="' + esc(k.id) + '"') + '>' +
+        '<b class="kt-name">' + esc(k.name) + '</b>' + (pend ? '<span class="kt-pend">ממתין לאישור מנהל</span>' : menorahSvg(k, true)) +
+        '<span class="kt-sum">' + (pend ? '' : '🎟 ' + k.tickets + ' • 🕯️ ' + litN + '/8') + '</span></button>';
     }).join('');
+    renderModal();
 
     $('bonus').innerHTML = active.map(function (k) {
       var b = rep(k, 'B');
@@ -216,6 +218,28 @@
     }).join('');
     var pendN = D.kids.filter(function (k) { return k.status !== 'פעיל'; }).length;
     $('m-limit').textContent = pendN ? pendN + ' ילדים ממתינים לאישור מנהל.' : '';
+  }
+
+  /* ---------- חלון הדיווח של ילד ---------- */
+  var openKid = null;
+  function renderModal() {
+    var m = $('kid-modal');
+    var k = openKid && D && D.kids.filter(function (x) { return x.id === openKid && x.status === 'פעיל'; })[0];
+    if (!k) { m.hidden = true; document.body.classList.remove('modal-open'); return; }
+    if (!selNight[k.id] || selNight[k.id] > D.openNights) selNight[k.id] = night;
+    var sn = selNight[k.id], r = rep(k, sn), b = rep(k, 'B');
+    var litN = 0; for (var n = 1; n <= 8; n++) if (/lit|full/.test(nightState(k, n))) litN++;
+    $('km-body').innerHTML =
+      '<div class="kid-h"><b>' + esc(k.name) + '</b><span>🎟 ' + k.tickets + ' כרטיסים • 🕯️ ' + litN + ' נרות דולקים</span></div>' +
+      '<p class="km-hint">👆 לוחצים על נר כדי לבחור ערב</p>' + menorahSvg(k) +
+      '<div class="mk-night">' + NIGHT_NAMES[sn] + ' • ' + nightDate(sn) + '</div>' +
+      '<div class="tg">' + TASKS.map(function (t) {
+        return '<button type="button" data-kid="' + esc(k.id) + '" data-sn="' + sn + '" data-t="' + t.k + '" class="' + (r[t.k] ? 'on' : '') + '"' + (D.closed ? ' disabled' : '') + '><i>' + t.i + '</i>' + t.t + '</button>';
+      }).join('') + '</div>' +
+      '<button type="button" class="km-all" data-allk="' + esc(k.id) + '" data-sn="' + sn + '"' + (D.closed ? ' disabled' : '') + '>✔ סמן את שלוש המשימות ל' + NIGHT_NAMES[sn] + '</button>' +
+      '<div class="km-bonus"><b>🎁 הדלקת חסד (5 כרטיסים)</b><button type="button" class="tgb' + (b.done ? ' on' : '') + '" data-bkid="' + esc(k.id) + '"' + (D.closed ? ' disabled' : '') + '>' + (b.done ? '✓ השתתף/ה' : 'השתתף/ה בהדלקת חסד') + '</button></div>' +
+      '<button type="button" class="btn gold big km-done" data-close="1">סיום ✓</button>';
+    if (m.hidden) { m.hidden = false; document.body.classList.add('modal-open'); }
   }
 
   function queue(entry) {
@@ -240,6 +264,14 @@
     var b = e.target.closest('button');
     if (!b || !D) return;
     if (b.dataset.n) { night = Number(b.dataset.n); selNight = {}; render(); return; }
+    if (b.dataset.open) { openKid = b.dataset.open; selNight[openKid] = night; renderModal(); return; }
+    if (b.dataset.close) { openKid = null; renderModal(); return; }
+    if (b.dataset.allk) {
+      var ka = D.kids.filter(function (k) { return k.id === b.dataset.allk; })[0], sna = Number(b.dataset.sn);
+      ka.reports = ka.reports || {}; ka.reports[sna] = { candle: true, tzedaka: true, pesukim: true };
+      queue({ kidId: ka.id, night: sna, candle: true, tzedaka: true, pesukim: true });
+      render(); return;
+    }
     if (b.dataset.t) {
       var kid = D.kids.filter(function (k) { return k.id === b.dataset.kid; })[0];
       var sn = Number(b.dataset.sn) || night;
@@ -255,8 +287,8 @@
       var br = Object.assign({ done: false, with: '' }, rep(k2, 'B'));
       br.done = !br.done;
       k2.reports = k2.reports || {}; k2.reports.B = br;
-      b.classList.toggle('on', br.done); b.textContent = br.done ? '✓ השתתף/ה' : 'השתתף/ה בהדלקת חסד';
       queue({ kidId: k2.id, night: 'B', done: br.done, with: br.with });
+      render();
       return;
     }
     if (b.dataset.mdel) {
@@ -265,7 +297,8 @@
       flush({ kids: [{ id: k3.id, remove: true }] }).then(function () { toast('הוסר'); });
     }
   });
-  $('kids').addEventListener('click', function (e) {
+  $('kid-modal').addEventListener('click', function (e) {
+    if (e.target === $('kid-modal')) { openKid = null; renderModal(); return; }
     var c = e.target.closest && e.target.closest('.cand');
     if (!c || !D) return;
     var n = Number(c.getAttribute('data-mn'));
@@ -345,5 +378,6 @@
   if (tok()) {
     api('hMe').then(function (r) { showDash(r.data); }).catch(function () { showAuth(); });
   }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openKid) { openKid = null; renderModal(); } });
   window.addEventListener('beforeunload', function (e) { if (Object.keys(dirty).length) { flush(); e.preventDefault(); } });
 })();

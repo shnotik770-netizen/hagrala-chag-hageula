@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Heebo:wght@400;500;700;800;900&family=Suez+One&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/chanukah.css?v=62d3946">
+<link rel="stylesheet" href="../assets/chanukah.css?v=grid1">
 </head>
 <body>
 
@@ -123,7 +123,7 @@
     <h3>📅 בחרו ערב לדיווח</h3>
     <div class="nights" id="nights"></div>
     <div class="night-head"><b id="nh-title"></b><button type="button" class="btn light small" id="all-on">✔ סמן הכל לכולם</button></div>
-    <div class="legend"><span>👆 לוחצים על נר כדי לדווח על אותו ערב</span><span>🔥 נר דולק = דווח</span><span>🕯️ להבה חלשה = עוד לא דווח</span></div>
+    <div class="legend"><span>👆 לוחצים על החנוכיה של הילד כדי לדווח</span><span>🔥 נר דולק = דווח</span><span>🕯️ להבה חלשה = עוד לא דווח</span></div>
     <div class="kids" id="kids"></div>
     <div class="photo-row">
       <label class="btn light small file">📷 העלאת תמונה מההדלקה (רשות)<input type="file" accept="image/*" id="ph-night" hidden></label>
@@ -174,8 +174,9 @@
   <linearGradient id="gFlame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".55" stop-color="#ffb12e"/><stop offset="1" stop-color="#ff6a00"/></linearGradient>
   <radialGradient id="gGlow"><stop offset="0" stop-color="#ffd76a" stop-opacity=".85"/><stop offset="1" stop-color="#ffb12e" stop-opacity="0"/></radialGradient>
 </defs></svg>
+<div class="kmodal" id="kid-modal" hidden><div class="km-sheet"><button type="button" class="km-x" data-close="1" aria-label="סגירה">✕</button><div id="km-body"></div></div></div>
 <div class="toast" id="toast" hidden></div>
 <script src="../assets/config.js"></script>
-<script src="../assets/chanukah.js?v=62d3946"></script>
+<script src="../assets/chanukah.js?v=grid1"></script>
 </body>
 </html>

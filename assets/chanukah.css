@@ -159,8 +159,9 @@ footer { text-align: center; padding: 20px 12px 40px; color: var(--navy); font-w
 .menorah .cand.off .cnd { fill: #8b8fa3; }
 .menorah .cand.off { cursor: not-allowed; opacity: .55; }
 .menorah .ring { fill: rgba(255, 224, 138, .35); stroke: #ffe08a; stroke-width: 2; }
-.menorah .num { fill: #5a3a06; font: 900 10px Heebo, sans-serif; text-anchor: middle; }
-.menorah .cand.sel .num { fill: #b3151c; font-size: 11px; }
+.menorah .num { fill: #ffe08a; font: 900 13px Heebo, sans-serif; text-anchor: middle; }
+.menorah .cand.off .num { fill: #8b93b8; }
+.menorah .cand.sel .num { fill: #fff; font-size: 15px; }
 .menorah .f1 { fill: url(#gFlame); }
 .menorah .f2 { fill: #fffbe6; }
 .menorah .glow { fill: url(#gGlow); }
@@ -177,3 +178,35 @@ footer { text-align: center; padding: 20px 12px 40px; color: var(--navy); font-w
 .mk-night { text-align: center; font-weight: 900; color: #ffe08a; margin: 2px 0 8px; font-size: 17px; }
 .kid.mkid .tg button { background: rgba(255,255,255,.95); }
 .legend { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: 6px 0 4px; }
+
+/* ===== רשת חנוכיות + חלון דיווח ===== */
+#kids { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ktile { border: 0; cursor: pointer; font: inherit; color: #fff; border-radius: 16px; padding: 8px 4px 8px; text-align: center;
+  background: radial-gradient(ellipse at 50% 30%, #1f3a85 0%, #0f1f4d 78%); box-shadow: 0 0 0 2px #e2ac3c, 0 8px 18px -10px rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .15s; }
+.ktile:active { transform: scale(.97); }
+.ktile .kt-name { color: #ffe08a; font-size: 16px; font-weight: 900; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ktile .kt-sum { font-size: 12px; color: #cfe0ff; font-weight: 700; }
+.ktile .kt-pend { font-size: 12px; color: #6b4b12; padding: 20px 0; }
+.ktile.pending { background: var(--cream); box-shadow: 0 0 0 2px #e8cf8f; cursor: default; }
+.ktile.pending .kt-name { color: var(--navy); }
+.menorah.mini { pointer-events: none; }
+.menorah.mini .cand.off { opacity: .4; }
+.kmodal[hidden] { display: none; }
+.kmodal { position: fixed; inset: 0; z-index: 80; background: rgba(5,10,30,.6); display: flex; align-items: flex-end; justify-content: center; padding: 0; }
+.km-sheet { position: relative; width: 100%; max-width: 560px; max-height: 94vh; overflow: auto; border-radius: 24px 24px 0 0; padding: 16px 14px 22px;
+  background: radial-gradient(ellipse at 50% 20%, #1f3a85 0%, #0f1f4d 75%); color: #fff; box-shadow: 0 -10px 40px rgba(0,0,0,.5); animation: kmUp .25s ease-out; }
+@keyframes kmUp { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (min-width: 600px) { .kmodal { align-items: center; padding: 16px; } .km-sheet { border-radius: 24px; } }
+.km-x { position: absolute; top: 10px; left: 12px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,.15); color: #fff; font-size: 18px; cursor: pointer; }
+.km-sheet .kid-h { padding-left: 40px; }
+.km-sheet .kid-h b { color: #ffe08a; font-size: 22px; }
+.km-sheet .kid-h span { color: #cfe0ff; }
+.km-hint { text-align: center; color: #cfe0ff; font-size: 13px; margin: 4px 0 0; }
+.km-sheet .tg button { background: rgba(255,255,255,.95); }
+.km-all { display: block; width: 100%; margin-top: 8px; border: 1.5px dashed #ffe08a; background: transparent; color: #ffe08a; border-radius: 12px; padding: 9px; font: inherit; font-weight: 800; cursor: pointer; }
+.km-bonus { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: rgba(255,255,255,.08); border-radius: 14px; padding: 10px 12px; }
+.km-bonus b { color: #ffd0cc; }
+.km-bonus .tgb { border: 1.5px solid #d8c18a; background: #fff; border-radius: 12px; padding: 8px 12px; font: inherit; font-weight: 800; cursor: pointer; color: var(--navy); }
+.km-bonus .tgb.on { background: #fff0ef; border-color: var(--red); color: var(--red); }
+.km-done { display: flex; width: 100%; margin-top: 14px; }
+body.modal-open { overflow: hidden; }
