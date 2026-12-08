@@ -4,7 +4,7 @@
   var CFG = window.HAGRALA_CONFIG || {};
   var KEY = 'hanukkah_token';
   var DRAW_AT_DEFAULT = '2026-12-14T20:00:00+02:00';
-  var FIRST_NIGHT_DEFAULT = '2026-12-05';
+  var FIRST_NIGHT_DEFAULT = '2026-12-04';
   var TASKS = [
     { k: 'candle', i: '🕯️', t: 'הדלקתי' },
     { k: 'tzedaka', i: '🪙', t: 'צדקה' },
