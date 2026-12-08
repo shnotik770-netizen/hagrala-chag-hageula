@@ -123,7 +123,9 @@
       ['🌐', 'אתר ההרשמה (לקהל)', b],
       ['🎁', 'ביצוע ההגרלה (שליטה מהטלפון)', b + 'draw.html'],
       ['📺', 'מסך ההגרלה (למקרן באולם — בלי סיסמה)', b + 'screen.html'],
-      ['🔐', 'ממשק הניהול', b + 'admin.html']
+      ['🔐', 'ממשק הניהול', b + 'admin.html'],
+      ['🕯️', 'הגרלת חנוכה — אתר הדיווח (לקהל)', b + 'chanukah/'],
+      ['🕯️', 'הגרלת חנוכה — ניהול', b + 'chanukah/admin.html']
     ];
     (data && data.coupons || []).forEach(function (c) { pages.push(['⚡', 'רישום מהיר • ' + c.owner, b + 'quick.html?c=' + encodeURIComponent(c.code)]); });
     $('links-body').innerHTML = pages.map(function (p) {

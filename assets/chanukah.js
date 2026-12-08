@@ -1,0 +1,283 @@
+/* אתר הדיווח של חנוכה — בית חב"ד עפולה */
+(function () {
+  'use strict';
+  var CFG = window.HAGRALA_CONFIG || {};
+  var KEY = 'hanukkah_token';
+  var DRAW_AT_DEFAULT = '2026-12-14T20:00:00+02:00';
+  var FIRST_NIGHT_DEFAULT = '2026-12-05';
+  var TASKS = [
+    { k: 'candle', i: '🕯️', t: 'הדלקתי' },
+    { k: 'tzedaka', i: '🪙', t: 'צדקה' },
+    { k: 'pesukim', i: '📜', t: '12 פסוקים' }
+  ];
+  var BONUS_WITH = ['שכנים', 'ניצולי שואה', 'אנשים מבוגרים', 'מאושפזים במרכז הרפואי', 'אחר'];
+  var NIGHT_NAMES = ['', 'נר ראשון', 'נר שני', 'נר שלישי', 'נר רביעי', 'נר חמישי', 'נר שישי', 'נר שביעי', 'נר שמיני'];
+  var PESUKIM = [
+    ['תּוֹרָה צִוָּה לָנוּ מֹשֶׁה, מוֹרָשָׁה קְהִלַּת יַעֲקֹב.', 'דברים לג, ד'],
+    ['שְׁמַע יִשְׂרָאֵל, ה\' אֱלֹקֵינוּ, ה\' אֶחָד.', 'דברים ו, ד'],
+    ['בְּכָל דּוֹר וָדוֹר חַיָּב אָדָם לִרְאוֹת אֶת עַצְמוֹ כְּאִלּוּ הוּא יָצָא מִמִּצְרָיִם.', 'פסחים קטז, ב'],
+    ['כָּל יִשְׂרָאֵל יֵשׁ לָהֶם חֵלֶק לָעוֹלָם הַבָּא, שֶׁנֶּאֱמַר: וְעַמֵּךְ כֻּלָּם צַדִּיקִים, לְעוֹלָם יִירְשׁוּ אָרֶץ, נֵצֶר מַטָּעַי מַעֲשֵׂה יָדַי לְהִתְפָּאֵר.', 'סנהדרין צ, א; ישעיה ס, כא'],
+    ['כִּי קָרוֹב אֵלֶיךָ הַדָּבָר מְאֹד, בְּפִיךָ וּבִלְבָבְךָ לַעֲשׂוֹתוֹ.', 'דברים ל, יד'],
+    ['וְהִנֵּה ה\' נִצָּב עָלָיו, וּמְלֹא כָל הָאָרֶץ כְּבוֹדוֹ, וּמַבִּיט עָלָיו, וּבוֹחֵן כְּלָיוֹת וָלֵב, אִם עוֹבְדוֹ כָּרָאוּי.', 'תניא פרק מא'],
+    ['בְּרֵאשִׁית בָּרָא אֱלֹקִים אֵת הַשָּׁמַיִם וְאֵת הָאָרֶץ.', 'בראשית א, א'],
+    ['וְשִׁנַּנְתָּם לְבָנֶיךָ וְדִבַּרְתָּ בָּם, בְּשִׁבְתְּךָ בְּבֵיתֶךָ וּבְלֶכְתְּךָ בַדֶּרֶךְ, וּבְשָׁכְבְּךָ וּבְקוּמֶךָ.', 'דברים ו, ז'],
+    ['יָגַעְתִּי וְלֹא מָצָאתִי — אַל תַּאֲמִין; לֹא יָגַעְתִּי וּמָצָאתִי — אַל תַּאֲמִין; יָגַעְתִּי וּמָצָאתִי — תַּאֲמִין.', 'מגילה ו, ב'],
+    ['וְאָהַבְתָּ לְרֵעֲךָ כָּמוֹךָ. רַבִּי עֲקִיבָא אוֹמֵר: זֶה כְּלָל גָּדוֹל בַּתּוֹרָה.', 'ויקרא יט, יח; ירושלמי נדרים ט, ד'],
+    ['וְזֶה כָּל הָאָדָם וְתַכְלִית בְּרִיאָתוֹ, וּבְרִיאַת כָּל הָעוֹלָמוֹת עֶלְיוֹנִים וְתַחְתּוֹנִים — לִהְיוֹת לוֹ דִּירָה זוֹ בַּתַּחְתּוֹנִים.', 'תניא פרק לג'],
+    ['יִשְׂמַח יִשְׂרָאֵל בְּעוֹשָׂיו — פֵּירוּשׁ, שֶׁכָּל מִי שֶׁהוּא מִזֶּרַע יִשְׂרָאֵל יֵשׁ לוֹ לִשְׂמוֹחַ בְּשִׂמְחַת ה\', אֲשֶׁר שָׂשׂ וְשָׂמֵחַ בְּדִירָתוֹ בַּתַּחְתּוֹנִים.', 'תניא פרק לג']
+  ];
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function tok() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function setTok(t) { try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); } catch (e) {} }
+  function toast(msg, err) {
+    var t = $('toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false;
+    clearTimeout(toast.tm); toast.tm = setTimeout(function () { t.hidden = true; }, err ? 5000 : 2500);
+  }
+  function api(action, extra) {
+    var body = Object.assign({ action: action, htoken: tok() }, extra || {});
+    return fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); }, function () { throw new Error('בעיית תקשורת. בדקו את החיבור לאינטרנט.'); })
+      .then(function (res) {
+        if (!res || res.ok === false) {
+          var msg = (res && res.error) || 'שגיאה';
+          if (/להתחבר מחדש/.test(msg)) { setTok(null); showAuth(); }
+          throw new Error(msg);
+        }
+        return res;
+      });
+  }
+
+  /* ---------- שעון עצר ---------- */
+  var drawAt = new Date(DRAW_AT_DEFAULT).getTime();
+  function tickCd() {
+    var left = Math.max(0, drawAt - Date.now());
+    if (!left) { $('cd-bar').classList.add('live'); $('cd-bar').querySelector('.cd-label').textContent = '🔴 ההגרלה מתקיימת עכשיו בשידור חי!'; return; }
+    var s = Math.floor(left / 1000);
+    $('cd-d').textContent = Math.floor(s / 86400);
+    $('cd-h').textContent = ('0' + Math.floor(s % 86400 / 3600)).slice(-2);
+    $('cd-m').textContent = ('0' + Math.floor(s % 3600 / 60)).slice(-2);
+    $('cd-s').textContent = ('0' + s % 60).slice(-2);
+  }
+
+  /* ---------- 12 הפסוקים ---------- */
+  $('psk').innerHTML = PESUKIM.map(function (p) { return '<li>' + esc(p[0]) + '<small>' + esc(p[1]) + '</small></li>'; }).join('');
+
+  /* ---------- כניסה / הרשמה ---------- */
+  var curPhone = '';
+  function step(id) {
+    ['step-phone', 'step-code', 'step-reg'].forEach(function (s) { $(s).hidden = s !== id; });
+    $('auth-err').hidden = true;
+  }
+  function authErr(m) { $('auth-err').textContent = m; $('auth-err').hidden = false; }
+  function showAuth() { $('auth').hidden = false; $('dash').hidden = true; step('step-phone'); }
+
+  $('f-phone').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var b = this.querySelector('button'); b.disabled = true;
+    curPhone = $('phone').value.trim();
+    api('hOtpSend', { phone: curPhone }).then(function (r) {
+      if (r.exists) { $('code-phone').textContent = curPhone; step('step-code'); $('code').value = ''; $('code').focus(); }
+      else { $('reg-phone').textContent = curPhone; step('step-reg'); if (!$('reg-kids').children.length) { addRegKid(); addRegKid(); } $('reg-parent').focus(); }
+    }).catch(function (er) { authErr(er.message); }).finally(function () { b.disabled = false; });
+  });
+  $('f-code').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var b = this.querySelector('button'); b.disabled = true;
+    api('hOtpVerify', { phone: curPhone, code: $('code').value }).then(function (r) { setTok(r.htoken); showDash(r.data); })
+      .catch(function (er) { authErr(er.message); }).finally(function () { b.disabled = false; });
+  });
+  $('code-resend').onclick = function (e) {
+    e.preventDefault();
+    api('hOtpSend', { phone: curPhone }).then(function () { toast('נשלח קוד חדש'); }).catch(function (er) { authErr(er.message); });
+  };
+  $('code-back').onclick = $('reg-back').onclick = function (e) { e.preventDefault(); step('step-phone'); };
+
+  function addRegKid() {
+    var box = $('reg-kids');
+    var inp = document.createElement('input');
+    inp.maxLength = 40; inp.placeholder = 'שם ילד/ה ' + (box.children.length + 1);
+    box.appendChild(inp);
+    $('reg-over').hidden = box.children.length <= 8;
+    return inp;
+  }
+  $('reg-add').onclick = function () { addRegKid().focus(); };
+  $('step-reg').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var kids = [].map.call($('reg-kids').querySelectorAll('input'), function (i) { return i.value.trim(); }).filter(Boolean);
+    if (!kids.length) return authErr('נא להזין לפחות שם של ילד/ה אחד/ת.');
+    var b = this.querySelector('button[type=submit]'); b.disabled = true;
+    api('hRegister', { phone: curPhone, parentName: $('reg-parent').value, kids: kids, consent: $('reg-consent').checked, photoOk: $('reg-photo').checked })
+      .then(function (r) { setTok(r.htoken); showDash(r.data); toast('נרשמתם בהצלחה! עכשיו מדווחים 🕯️'); })
+      .catch(function (er) { authErr(er.message); }).finally(function () { b.disabled = false; });
+  });
+
+  /* ---------- אזור אישי ---------- */
+  var D = null, night = 1, dirty = {}, saveTimer = null, saving = false;
+
+  function nightDate(n) {
+    var d = new Date((D && D.firstNight || FIRST_NIGHT_DEFAULT) + 'T12:00:00');
+    d.setDate(d.getDate() + n - 1);
+    return d.getDate() + '.' + (d.getMonth() + 1);
+  }
+  function rep(kid, n) { return (kid.reports && kid.reports[n]) || {}; }
+
+  function showDash(data) {
+    D = data;
+    if (D.drawAt) drawAt = new Date(D.drawAt).getTime();
+    $('auth').hidden = true; $('dash').hidden = false;
+    night = Math.max(1, Math.min(D.openNights || 1, night === 1 ? (D.openNights || 1) : night));
+    render();
+  }
+
+  function render() {
+    $('d-parent').textContent = D.parentName;
+    $('d-phone').textContent = D.phone;
+    $('d-total').textContent = D.total;
+    $('d-closed').hidden = !D.closed;
+    $('m-photo').checked = !!D.photoOk;
+    var active = D.kids.filter(function (k) { return k.status === 'פעיל'; });
+
+    $('nights').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
+      var done = active.length && active.some(function (k) { var r = rep(k, n); return r.candle || r.tzedaka || r.pesukim; });
+      return '<button type="button" data-n="' + n + '" class="' + (n === night ? 'on ' : '') + (done ? 'done' : '') + '"' + (n > D.openNights ? ' disabled' : '') + '><b>' + n + '</b><span>' + nightDate(n) + '</span></button>';
+    }).join('');
+    $('nh-title').textContent = NIGHT_NAMES[night] + ' • ' + nightDate(night);
+
+    $('kids').innerHTML = D.kids.map(function (k) {
+      var r = rep(k, night), pend = k.status !== 'פעיל';
+      return '<div class="kid' + (pend ? ' pending' : '') + '"><div class="kid-h"><b>' + esc(k.name) + '</b><span>' + (pend ? 'ממתין לאישור מנהל' : '🎟 ' + k.tickets + ' כרטיסים') + '</span></div>' +
+        (pend ? '' : '<div class="tg">' + TASKS.map(function (t) {
+          return '<button type="button" data-kid="' + esc(k.id) + '" data-t="' + t.k + '" class="' + (r[t.k] ? 'on' : '') + '"' + (D.closed ? ' disabled' : '') + '><i>' + t.i + '</i>' + t.t + '</button>';
+        }).join('') + '</div>') + '</div>';
+    }).join('');
+
+    $('bonus').innerHTML = active.map(function (k) {
+      var b = rep(k, 'B');
+      return '<div class="kid"><b>' + esc(k.name) + '</b><button type="button" class="tgb' + (b.done ? ' on' : '') + '" data-bkid="' + esc(k.id) + '"' + (D.closed ? ' disabled' : '') + '>' + (b.done ? '✓ השתתף/ה' : 'השתתף/ה בהדלקת חסד') + '</button>' +
+        '<select data-wkid="' + esc(k.id) + '"' + (D.closed ? ' disabled' : '') + '><option value="">עם מי הדלקנו?</option>' + BONUS_WITH.map(function (w) { return '<option' + (b.with === w ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></div>';
+    }).join('') || '<p class="small">אין ילדים פעילים.</p>';
+
+    var phN = (D.photos || []).filter(function (p) { return p.kind === 'night' + night; }).length;
+    var phB = (D.photos || []).filter(function (p) { return p.kind === 'bonus'; }).length;
+    $('ph-night-st').textContent = phN ? '✓ הועלו ' + phN + ' תמונות לערב הזה' : '';
+    $('ph-bonus-st').textContent = phB ? '✓ הועלו ' + phB + ' תמונות' : '';
+
+    $('m-kids').innerHTML = D.kids.map(function (k) {
+      return '<div class="mk"><input data-mid="' + esc(k.id) + '" value="' + esc(k.name) + '" maxlength="40">' + (k.status !== 'פעיל' ? '<em>ממתין לאישור</em>' : '') +
+        '<button type="button" class="btn light small" data-mdel="' + esc(k.id) + '" title="הסרה">🗑</button></div>';
+    }).join('');
+    $('m-limit').textContent = 'אפשר לרשום עד ' + D.maxKids + ' ילדים. ילדים נוספים יחכו לאישור מנהל.' + (D.request ? ' (' + D.request + ')' : '');
+  }
+
+  function queue(entry) {
+    dirty[entry.kidId + ':' + entry.night] = entry;
+    clearTimeout(saveTimer);
+    $('save-st').textContent = '…';
+    saveTimer = setTimeout(flush, 700);
+  }
+  function flush(extra) {
+    if (saving) { saveTimer = setTimeout(function () { flush(extra); }, 500); return Promise.resolve(); }
+    var reports = Object.keys(dirty).map(function (k) { return dirty[k]; });
+    if (!reports.length && !extra) return Promise.resolve();
+    dirty = {}; saving = true;
+    $('save-st').textContent = 'שומר…';
+    return api('hSave', Object.assign({ reports: reports }, extra || {}))
+      .then(function (r) { D = r.data; render(); $('save-st').textContent = '✓ נשמר • ' + D.total + ' כרטיסים למשפחה'; })
+      .catch(function (er) { toast(er.message, true); $('save-st').textContent = ''; return api('hMe').then(function (r) { D = r.data; render(); }); })
+      .finally(function () { saving = false; });
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b || !D) return;
+    if (b.dataset.n) { night = Number(b.dataset.n); render(); return; }
+    if (b.dataset.t) {
+      var kid = D.kids.filter(function (k) { return k.id === b.dataset.kid; })[0];
+      var r = Object.assign({ candle: false, tzedaka: false, pesukim: false }, rep(kid, night));
+      r[b.dataset.t] = !r[b.dataset.t];
+      kid.reports = kid.reports || {}; kid.reports[night] = r;
+      b.classList.toggle('on', r[b.dataset.t]);
+      queue({ kidId: kid.id, night: night, candle: r.candle, tzedaka: r.tzedaka, pesukim: r.pesukim });
+      return;
+    }
+    if (b.dataset.bkid) {
+      var k2 = D.kids.filter(function (k) { return k.id === b.dataset.bkid; })[0];
+      var br = Object.assign({ done: false, with: '' }, rep(k2, 'B'));
+      br.done = !br.done;
+      k2.reports = k2.reports || {}; k2.reports.B = br;
+      b.classList.toggle('on', br.done); b.textContent = br.done ? '✓ השתתף/ה' : 'השתתף/ה בהדלקת חסד';
+      queue({ kidId: k2.id, night: 'B', done: br.done, with: br.with });
+      return;
+    }
+    if (b.dataset.mdel) {
+      var k3 = D.kids.filter(function (k) { return k.id === b.dataset.mdel; })[0];
+      if (!window.confirm('להסיר את ' + k3.name + '? הדיווחים שלו/ה לא ייספרו.')) return;
+      flush({ kids: [{ id: k3.id, remove: true }] }).then(function () { toast('הוסר'); });
+    }
+  });
+  $('all-on').onclick = function () {
+    if (!D || D.closed) return;
+    D.kids.forEach(function (k) {
+      if (k.status !== 'פעיל') return;
+      var r = { candle: true, tzedaka: true, pesukim: true };
+      k.reports = k.reports || {}; k.reports[night] = r;
+      queue({ kidId: k.id, night: night, candle: true, tzedaka: true, pesukim: true });
+    });
+    render();
+  };
+  document.addEventListener('change', function (e) {
+    var s = e.target;
+    if (s.dataset && s.dataset.wkid) {
+      var k = D.kids.filter(function (x) { return x.id === s.dataset.wkid; })[0];
+      var br = Object.assign({ done: false, with: '' }, rep(k, 'B'));
+      br.with = s.value; if (s.value) br.done = true;
+      k.reports = k.reports || {}; k.reports.B = br;
+      queue({ kidId: k.id, night: 'B', done: br.done, with: br.with });
+      render();
+    } else if (s.dataset && s.dataset.mid) {
+      var v = s.value.trim();
+      if (v) flush({ kids: [{ id: s.dataset.mid, name: v }] });
+    } else if (s.id === 'm-photo') {
+      flush({ photoOk: s.checked }).then(function () { toast(s.checked ? 'תודה! אישרתם הצגת תמונה אם תזכו' : 'עודכן'); });
+    } else if (s.id === 'ph-night' || s.id === 'ph-bonus') {
+      upload(s, s.id === 'ph-night' ? 'night' + night : 'bonus');
+    }
+  });
+  $('m-add').onclick = function () {
+    var v = $('m-new').value.trim();
+    if (!v) return;
+    flush({ kids: [{ name: v }] }).then(function () { $('m-new').value = ''; toast('נוסף'); });
+  };
+  $('d-logout').onclick = function (e) { e.preventDefault(); setTok(null); D = null; showAuth(); $('phone').value = ''; };
+
+  /* ---------- העלאת תמונה (מוקטנת בדפדפן) ---------- */
+  function upload(input, kind) {
+    var f = input.files && input.files[0];
+    input.value = '';
+    if (!f) return;
+    var st = $(kind === 'bonus' ? 'ph-bonus-st' : 'ph-night-st');
+    st.textContent = 'מעלה…';
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function () {
+      var max = 1280, w = img.naturalWidth, h = img.naturalHeight, sc = Math.min(1, max / Math.max(w, h));
+      var c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      api('hPhoto', { kind: kind, data: c.toDataURL('image/jpeg', 0.82) })
+        .then(function (r) { D = r.data; render(); toast('📷 התמונה הועלתה, תודה!'); })
+        .catch(function (er) { st.textContent = ''; toast(er.message, true); });
+    };
+    img.onerror = function () { st.textContent = ''; toast('לא הצלחנו לקרוא את התמונה.', true); };
+    img.src = url;
+  }
+
+  /* ---------- התחלה ---------- */
+  tickCd(); setInterval(tickCd, 1000);
+  api('hInfo').then(function (r) { if (r.drawAt) { drawAt = new Date(r.drawAt).getTime(); tickCd(); } }).catch(function () {});
+  if (tok()) {
+    api('hMe').then(function (r) { showDash(r.data); }).catch(function () { showAuth(); });
+  }
+  window.addEventListener('beforeunload', function (e) { if (Object.keys(dirty).length) { flush(); e.preventDefault(); } });
+})();

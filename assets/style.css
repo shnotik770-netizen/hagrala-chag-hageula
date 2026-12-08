@@ -434,3 +434,8 @@ tr:hover td { background: #fffaf0; }
 .res-win { font-size: 18px; }
 .res-win b { color: #0f6a3d; font-size: 20px; }
 .res-win span { margin-right: 8px; font-size: 13px; color: #fff; background: var(--maroon); border-radius: 8px; padding: 2px 8px; font-weight: 800; }
+
+/* קישור להגרלת חנוכה */
+.ch-strip { display: block; max-width: 960px; margin: 18px auto 0; padding: 14px 18px; border-radius: 16px; text-align: center; text-decoration: none;
+  background: linear-gradient(180deg, #1b3275, #0f1f4d); color: #fff; font-size: 18px; box-shadow: 0 0 0 3px #f2c14e, 0 12px 24px -12px rgba(0,0,0,.5); }
+.ch-strip b { color: #f2c14e; }

@@ -77,6 +77,15 @@ function doPost(e) {
       case 'orderStatus': return json_(orderStatus_(body));
       case 'clientConfirm': return json_(clientConfirm_(body));
       case 'adminLogin': return json_(adminLogin_(body));
+      case 'hOtpSend': return json_(hOtpSend_(body));
+      case 'hOtpVerify': return json_(hOtpVerify_(body));
+      case 'hRegister': return json_(hRegister_(body));
+      case 'hMe': return json_(hMe_(body));
+      case 'hInfo': return json_(hInfo_());
+      case 'hSave': return json_(hSave_(body));
+      case 'hPhoto': return json_(hPhoto_(body));
+      case 'hAdmin': requireAdmin_(body); return json_(hAdmin_());
+      case 'hApprove': requireAdmin_(body); return json_(hApprove_(body));
       case 'ticketEdit': return json_(ticketEdit_(body));
       case 'adminData': requireAdmin_(body); return json_(adminData_());
       case 'adminAddCoupon': requireAdmin_(body); return json_(adminAddCoupon_(body));
@@ -1240,3 +1249,293 @@ function secureRandom_() {
   var hex = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
   return parseInt(hex, 16) / Math.pow(16, 12);
 }
+
+/* =====================================================================
+ *  הגרלת חנוכה — אתר דיווח יומי (chanukah/)
+ *  נרשמים בטלפון, מוסיפים עד 8 ילדים (יותר — באישור מנהל), ומדווחים כל ערב:
+ *  הדלקה, צדקה, 12 הפסוקים — כל משימה = כרטיס. בונוס "הדלקת חסד" = 5 כרטיסים לילד.
+ *  כניסה חוזרת בקוד SMS. תמונות (רשות) נשמרות בתיקייה ב-Google Drive.
+ * ===================================================================== */
+var H = {
+  FIRST_NIGHT: '2026-12-05', // ערב נר ראשון — מוצאי שבת, אור לכ"ה כסלו תשפ"ז (אפשר לדרוס ב-HANUKKAH_FIRST_NIGHT)
+  NIGHTS: 8,
+  MAX_KIDS: 8,
+  BONUS_TICKETS: 5,
+  DRAW_AT: '2026-12-14T20:00:00+02:00', // ההגרלה: יום שני 14.12 בשעה 20:00 בשידור חי — עד אז נרשמים ומדווחים (HANUKKAH_DRAW_AT)
+  TASKS: ['candle', 'tzedaka', 'pesukim'],
+  BONUS_KINDS: ['שכנים', 'ניצולי שואה', 'אנשים מבוגרים', 'מאושפזים במרכז הרפואי', 'אחר']
+};
+var HS = { FAM: 'חנוכה משפחות', KIDS: 'חנוכה ילדים', REP: 'חנוכה דיווחים', PHOTOS: 'חנוכה תמונות' };
+HEADERS[HS.FAM] = ['טלפון', 'שם ההורה', 'נרשם', 'עודכן', 'מקסימום ילדים', 'בקשה למנהל', 'מאשר תמונת זוכה באתר'];
+HEADERS[HS.KIDS] = ['מזהה', 'טלפון', 'שם הילד/ה', 'סטטוס', 'נוסף'];
+HEADERS[HS.REP] = ['מפתח', 'מזהה ילד', 'טלפון', 'ערב', 'הדלקה', 'צדקה', '12 פסוקים', 'בונוס: הדלקת חסד', 'עם מי', 'עודכן'];
+HEADERS[HS.PHOTOS] = ['זמן', 'טלפון', 'סוג', 'קישור', 'מזהה קובץ'];
+
+function hFirstNight_() { return prop_('HANUKKAH_FIRST_NIGHT') || H.FIRST_NIGHT; }
+function hTodayStr_() { return Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd'); }
+/** כמה ערבים כבר נפתחו לדיווח (ערב N נפתח ביום של אותו ערב). */
+function hOpenNights_() {
+  var a = new Date(hFirstNight_() + 'T00:00:00Z'), b = new Date(hTodayStr_() + 'T00:00:00Z');
+  var n = Math.floor((b - a) / 86400000) + 1;
+  return Math.max(0, Math.min(H.NIGHTS, n));
+}
+function hDrawAt_() { return prop_('HANUKKAH_DRAW_AT') || H.DRAW_AT; }
+function hClosed_() { return Date.now() >= new Date(hDrawAt_()).getTime() || prop_('HANUKKAH_LOCKED') === '1'; }
+
+/* ---- כניסה: קוד SMS + טוקן חתום (בלי לשמור סשנים) ---- */
+function hSecret_() {
+  var s = prop_('HANUKKAH_SECRET');
+  if (!s) { s = uuid_() + uuid_(); PropertiesService.getScriptProperties().setProperty('HANUKKAH_SECRET', s); }
+  return s;
+}
+function hSign_(phone, exp) {
+  var raw = Utilities.computeHmacSha256Signature(phone + '|' + exp, hSecret_());
+  return Utilities.base64EncodeWebSafe(raw).replace(/=+$/, '');
+}
+function hToken_(phone) { var exp = Date.now() + 30 * 86400000; return phone + '.' + exp + '.' + hSign_(phone, exp); }
+function hAuth_(body) {
+  var p = String(body.htoken || '').split('.');
+  if (p.length === 3 && Number(p[1]) > Date.now() && hSign_(p[0], p[1]) === p[2]) return p[0];
+  throw userError_('צריך להתחבר מחדש — הזינו את הטלפון ונשלח קוד.');
+}
+
+function hFamRow_(phone) {
+  var sh = sheet_(HS.FAM), last = sh.getLastRow();
+  if (last < 2) return 0;
+  var v = sh.getRange(2, 1, last - 1, 1).getValues();
+  for (var i = 0; i < v.length; i++) if (String(v[i][0]).replace(/^'/, '') === phone) return i + 2;
+  return 0;
+}
+
+function hOtpSend_(body) {
+  var phone = normalizePhone_(body.phone);
+  if (!phone || !/^05/.test(phone)) throw userError_('נא להזין מספר טלפון נייד תקין.');
+  if (!hFamRow_(phone)) return { ok: true, exists: false };
+  var cache = CacheService.getScriptCache();
+  var cnt = Number(cache.get('hotp_n_' + phone) || 0);
+  if (cnt >= 4) throw userError_('נשלחו כבר כמה קודים. נסו שוב בעוד כמה דקות.');
+  var code = String(Math.floor(100000 + secureRandom_() * 900000));
+  cache.put('hotp_' + phone, code, 600);
+  cache.put('hotp_n_' + phone, String(cnt + 1), 900);
+  cache.remove('hotp_f_' + phone);
+  var ok = false;
+  try { ok = sendSmsTo_(phone, 'קוד הכניסה לאתר הדיווח של חנוכה: ' + code + '\nבית חב"ד עפולה • חנוכה שמח!'); } catch (e) { log_('sms_error', 'hotp ' + e.message); }
+  if (!ok) throw userError_('לא הצלחנו לשלוח SMS כרגע. נסו שוב בעוד רגע.');
+  return { ok: true, exists: true, sent: true };
+}
+
+function hOtpVerify_(body) {
+  var phone = normalizePhone_(body.phone);
+  if (!phone) throw userError_('מספר טלפון לא תקין.');
+  var cache = CacheService.getScriptCache();
+  var fails = Number(cache.get('hotp_f_' + phone) || 0);
+  if (fails >= 5) throw userError_('יותר מדי ניסיונות. בקשו קוד חדש.');
+  var code = cache.get('hotp_' + phone);
+  if (!code || String(body.code || '').replace(/\D/g, '') !== code) {
+    cache.put('hotp_f_' + phone, String(fails + 1), 600);
+    throw userError_('הקוד לא נכון או שפג תוקפו.');
+  }
+  cache.remove('hotp_' + phone);
+  return { ok: true, htoken: hToken_(phone), data: hData_(phone) };
+}
+
+/* ---- רישום ראשון (בלי קוד) ---- */
+function hRegister_(body) {
+  if (hClosed_()) throw userError_('ההרשמה לאתר הדיווח הסתיימה.');
+  var phone = normalizePhone_(body.phone);
+  if (!phone || !/^05/.test(phone)) throw userError_('נא להזין מספר טלפון נייד תקין.');
+  var parent = clean_(body.parentName, 60);
+  if (!parent) throw userError_('נא להזין שם.');
+  var kids = (Array.isArray(body.kids) ? body.kids : []).map(function (k) { return clean_(k && k.name != null ? k.name : k, 40); }).filter(Boolean);
+  if (!kids.length) throw userError_('נא להזין לפחות שם של ילד/ה אחד/ת.');
+  if (kids.length > 30) throw userError_('אפשר לרשום עד 30 ילדים.');
+  if (!body.consent) throw userError_('יש לאשר את תנאי ההשתתפות.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (hFamRow_(phone)) throw userError_('הטלפון הזה כבר רשום. להתחברות נשלח אליו קוד ב-SMS.');
+    var now = new Date();
+    sheet_(HS.FAM).appendRow(["'" + phone, safeCell_(parent), now, now, H.MAX_KIDS, kids.length > H.MAX_KIDS ? 'ביקש ' + kids.length + ' ילדים' : '', !!body.photoOk]);
+    var ksh = sheet_(HS.KIDS);
+    kids.forEach(function (n, i) { ksh.appendRow([uuid_().slice(0, 12), "'" + phone, safeCell_(n), i < H.MAX_KIDS ? 'פעיל' : 'ממתין לאישור', now]); });
+    log_('hanukkah_register', phone + ' ' + parent + ' (' + kids.length + ')');
+  } finally { lock.releaseLock(); }
+  return { ok: true, htoken: hToken_(phone), data: hData_(phone) };
+}
+
+/* ---- נתוני משפחה ---- */
+function hData_(phone) {
+  var fr = hFamRow_(phone);
+  if (!fr) throw userError_('הטלפון לא רשום.');
+  var f = sheet_(HS.FAM).getRange(fr, 1, 1, HEADERS[HS.FAM].length).getValues()[0];
+  var kids = rows_(HS.KIDS).filter(function (r) { return String(r[1]).replace(/^'/, '') === phone && r[3] !== 'הוסר'; })
+    .map(function (r) { return { id: String(r[0]), name: String(r[2]).replace(/^'/, ''), status: String(r[3]) }; });
+  var reps = {};
+  rows_(HS.REP).forEach(function (r) {
+    if (String(r[2]).replace(/^'/, '') !== phone) return;
+    var kid = String(r[1]), night = String(r[3]);
+    (reps[kid] = reps[kid] || {})[night] = night === 'B'
+      ? { done: r[7] === true || r[7] === 'TRUE', with: String(r[8] || '') }
+      : { candle: r[4] === true || r[4] === 'TRUE', tzedaka: r[5] === true || r[5] === 'TRUE', pesukim: r[6] === true || r[6] === 'TRUE' };
+  });
+  var photos = rows_(HS.PHOTOS).filter(function (r) { return String(r[1]).replace(/^'/, '') === phone; })
+    .map(function (r) { return { kind: String(r[2]), at: r[0] }; });
+  kids.forEach(function (k) { k.reports = reps[k.id] || {}; k.tickets = hKidTickets_(k); });
+  return {
+    phone: phone, parentName: String(f[1]).replace(/^'/, ''), maxKids: Number(f[4]) || H.MAX_KIDS, request: String(f[5] || ''),
+    photoOk: f[6] === true || f[6] === 'TRUE', drawAt: hDrawAt_(),
+    kids: kids, photos: photos, openNights: hOpenNights_(), closed: hClosed_(), firstNight: hFirstNight_(),
+    total: kids.reduce(function (s, k) { return s + k.tickets; }, 0)
+  };
+}
+
+function hKidTickets_(k) {
+  if (k.status !== 'פעיל') return 0;
+  var t = 0;
+  Object.keys(k.reports || {}).forEach(function (n) {
+    var r = k.reports[n];
+    if (n === 'B') { if (r.done) t += H.BONUS_TICKETS; return; }
+    H.TASKS.forEach(function (x) { if (r[x]) t++; });
+  });
+  return t;
+}
+
+function hInfo_() { return { ok: true, drawAt: hDrawAt_(), openNights: hOpenNights_(), closed: hClosed_(), firstNight: hFirstNight_() }; }
+function hMe_(body) { return { ok: true, data: hData_(hAuth_(body)) }; }
+
+/* ---- שמירת דיווחים / ילדים ---- */
+function hSave_(body) {
+  var phone = hAuth_(body);
+  if (hClosed_()) throw userError_('הדיווח לחנוכה הסתיים — תודה לכל המשתתפים!');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var fr = hFamRow_(phone);
+    if (!fr) throw userError_('הטלפון לא רשום.');
+    var fsh = sheet_(HS.FAM), now = new Date();
+    var maxKids = Number(fsh.getRange(fr, 5).getValue()) || H.MAX_KIDS;
+    if (body.parentName != null && clean_(body.parentName, 60)) fsh.getRange(fr, 2).setValue(safeCell_(clean_(body.parentName, 60)));
+    if (typeof body.photoOk === 'boolean') fsh.getRange(fr, 7).setValue(body.photoOk);
+    fsh.getRange(fr, 4).setValue(now);
+
+    // ילדים: הוספה / שינוי שם / הסרה
+    var ksh = sheet_(HS.KIDS);
+    var krows = rows_(HS.KIDS), mine = {};
+    krows.forEach(function (r, i) { if (String(r[1]).replace(/^'/, '') === phone) mine[String(r[0])] = { row: i + 2, status: String(r[3]) }; });
+    var activeCount = Object.keys(mine).filter(function (id) { return mine[id].status === 'פעיל'; }).length;
+    (Array.isArray(body.kids) ? body.kids : []).forEach(function (k) {
+      var name = clean_(k.name, 40);
+      if (k.id && mine[k.id]) {
+        if (k.remove) { if (mine[k.id].status === 'פעיל') activeCount--; ksh.getRange(mine[k.id].row, 4).setValue('הוסר'); mine[k.id].status = 'הוסר'; }
+        else if (name) ksh.getRange(mine[k.id].row, 3).setValue(safeCell_(name));
+      } else if (!k.id && name) {
+        var st = activeCount < maxKids ? 'פעיל' : 'ממתין לאישור';
+        if (st === 'פעיל') activeCount++;
+        var id = uuid_().slice(0, 12);
+        ksh.appendRow([id, "'" + phone, safeCell_(name), st, now]);
+        mine[id] = { row: ksh.getLastRow(), status: st };
+        if (st !== 'פעיל') fsh.getRange(fr, 6).setValue('ביקש להוסיף ילדים מעבר ל-' + maxKids + ' (' + fmtDate_(now) + ')');
+      }
+    });
+
+    // דיווחים
+    var open = hOpenNights_();
+    var rsh = sheet_(HS.REP), last = rsh.getLastRow();
+    var keys = last >= 2 ? rsh.getRange(2, 1, last - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+    var idx = {}; keys.forEach(function (k, i) { idx[k] = i + 2; });
+    var appends = [];
+    (Array.isArray(body.reports) ? body.reports : []).forEach(function (r) {
+      var kid = String(r.kidId || '');
+      if (!mine[kid] || mine[kid].status === 'הוסר') return;
+      var night = String(r.night);
+      var row;
+      if (night === 'B') {
+        row = [kid + ':B', kid, "'" + phone, 'B', '', '', '', !!r.done, safeCell_(clean_(r.with, 60)), now];
+      } else {
+        var n = Number(night);
+        if (!(n >= 1 && n <= open)) return; // ערב שעוד לא הגיע
+        row = [kid + ':' + n, kid, "'" + phone, n, !!r.candle, !!r.tzedaka, !!r.pesukim, '', '', now];
+      }
+      if (idx[row[0]]) rsh.getRange(idx[row[0]], 1, 1, row.length).setValues([row]);
+      else { appends.push(row); idx[row[0]] = -1; }
+    });
+    if (appends.length) rsh.getRange(rsh.getLastRow() + 1, 1, appends.length, appends[0].length).setValues(appends);
+  } finally { lock.releaseLock(); }
+  return { ok: true, data: hData_(phone) };
+}
+
+/* ---- תמונה (רשות): נשמרת בתיקייה פרטית ב-Drive של החשבון ---- */
+function hFolder_() {
+  var id = prop_('HANUKKAH_FOLDER');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  var f = DriveApp.createFolder('הגרלת חנוכה תשפ"ז — תמונות הדלקה');
+  PropertiesService.getScriptProperties().setProperty('HANUKKAH_FOLDER', f.getId());
+  return f;
+}
+function hPhoto_(body) {
+  var phone = hAuth_(body);
+  var kind = String(body.kind || '');
+  if (!/^(night[1-8]|bonus)$/.test(kind)) throw userError_('סוג תמונה לא תקין.');
+  var m = String(body.data || '').match(/^data:image\/(jpeg|png|webp);base64,(.+)$/);
+  if (!m) throw userError_('קובץ התמונה לא תקין.');
+  var bytes = Utilities.base64Decode(m[2]);
+  if (bytes.length > 4 * 1024 * 1024) throw userError_('התמונה גדולה מדי.');
+  var cache = CacheService.getScriptCache(), n = Number(cache.get('hph_' + phone) || 0);
+  if (n >= 30) throw userError_('הועלו הרבה תמונות היום. נסו מחר.');
+  cache.put('hph_' + phone, String(n + 1), 21600);
+  var name = phone + '_' + kind + '_' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'MMdd-HHmmss') + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]);
+  var file = hFolder_().createFile(Utilities.newBlob(bytes, 'image/' + m[1], name));
+  sheet_(HS.PHOTOS).appendRow([new Date(), "'" + phone, kind, file.getUrl(), file.getId()]);
+  return { ok: true, data: hData_(phone) };
+}
+
+/* ---- ניהול ---- */
+function hAdmin_() {
+  var kidsBy = {}, reps = {};
+  rows_(HS.REP).forEach(function (r) {
+    var kid = String(r[1]), night = String(r[3]);
+    (reps[kid] = reps[kid] || {})[night] = night === 'B' ? { done: r[7] === true || r[7] === 'TRUE' }
+      : { candle: r[4] === true || r[4] === 'TRUE', tzedaka: r[5] === true || r[5] === 'TRUE', pesukim: r[6] === true || r[6] === 'TRUE' };
+  });
+  rows_(HS.KIDS).forEach(function (r) {
+    if (r[3] === 'הוסר') return;
+    var k = { id: String(r[0]), name: String(r[2]).replace(/^'/, ''), status: String(r[3]) };
+    k.reports = reps[k.id] || {}; k.tickets = hKidTickets_(k);
+    k.nights = Object.keys(k.reports).filter(function (n) { return n !== 'B'; }).length;
+    k.bonus = !!(k.reports.B && k.reports.B.done);
+    delete k.reports;
+    (kidsBy[String(r[1]).replace(/^'/, '')] = kidsBy[String(r[1]).replace(/^'/, '')] || []).push(k);
+  });
+  var photos = {};
+  rows_(HS.PHOTOS).forEach(function (r) { var p = String(r[1]).replace(/^'/, ''); (photos[p] = photos[p] || []).push({ kind: String(r[2]), url: String(r[3]), at: r[0] }); });
+  var fams = rows_(HS.FAM).map(function (r) {
+    var phone = String(r[0]).replace(/^'/, ''), kids = kidsBy[phone] || [];
+    return { phone: phone, parentName: String(r[1]).replace(/^'/, ''), created: r[2], updated: r[3], maxKids: Number(r[4]) || H.MAX_KIDS,
+      request: String(r[5] || ''), photoOk: r[6] === true || r[6] === 'TRUE', kids: kids, photos: photos[phone] || [], total: kids.reduce(function (s, k) { return s + k.tickets; }, 0),
+      pending: kids.filter(function (k) { return k.status !== 'פעיל'; }).length };
+  });
+  return { ok: true, families: fams, openNights: hOpenNights_(), closed: hClosed_(), firstNight: hFirstNight_(), drawAt: hDrawAt_() };
+}
+
+/** אישור מנהל לילדים מעבר ל-8: מעלה את המקסימום ומפעיל את הממתינים. */
+function hApprove_(body) {
+  var phone = normalizePhone_(body.phone);
+  var fr = phone && hFamRow_(phone);
+  if (!fr) throw userError_('המשפחה לא נמצאה.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var ksh = sheet_(HS.KIDS), rows = rows_(HS.KIDS), active = 0;
+    rows.forEach(function (r, i) {
+      if (String(r[1]).replace(/^'/, '') !== phone) return;
+      if (r[3] === 'ממתין לאישור' && !body.reject) { ksh.getRange(i + 2, 4).setValue('פעיל'); active++; }
+      else if (r[3] === 'ממתין לאישור' && body.reject) ksh.getRange(i + 2, 4).setValue('הוסר');
+      else if (r[3] === 'פעיל') active++;
+    });
+    var fsh = sheet_(HS.FAM);
+    fsh.getRange(fr, 5).setValue(Math.max(H.MAX_KIDS, active));
+    fsh.getRange(fr, 6).setValue(body.reject ? 'נדחה ' + fmtDate_(new Date()) : 'אושר ' + fmtDate_(new Date()));
+    log_('hanukkah_approve', phone + (body.reject ? ' rejected' : ' approved ' + active));
+  } finally { lock.releaseLock(); }
+  return hAdmin_();
+}
+
+/** מריצים פעם אחת מהעורך כדי לאשר גישה ל-Drive (לשמירת תמונות). */
+function authorizeDrive() { hFolder_(); }

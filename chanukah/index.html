@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>האתר המדליק של בית חב"ד עפולה • הגרלת חנוכה</title>
+<meta name="description" content="מבצעים, מדווחים וזוכים בפרסים! כל משימה בחנוכה = כרטיס הגרלה. ההגרלה ביום שני 14.12 בשעה 20:00 בשידור חי.">
+<meta property="og:title" content="האתר המדליק של בית חב&quot;ד עפולה • הגרלת חנוכה">
+<meta property="og:description" content="מבצעים, מדווחים וזוכים בפרסים! זוג אופניים, חנוכיה יוקרתית, ספרי קודש ועוד.">
+<meta property="og:image" content="../assets/chanukah-bg.jpg">
+<meta name="theme-color" content="#0f1f4d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Heebo:wght@400;500;700;800;900&family=Suez+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/chanukah.css">
+</head>
+<body>
+
+<!-- שעון עצר עד ההגרלה -->
+<div class="cd-bar" id="cd-bar">
+  <div class="cd-label">⏳ ההגרלה בשידור חי • יום שני 14.12 • 20:00</div>
+  <div class="cd" id="cd" aria-live="off">
+    <div><b id="cd-d">0</b><span>ימים</span></div>
+    <div><b id="cd-h">00</b><span>שעות</span></div>
+    <div><b id="cd-m">00</b><span>דקות</span></div>
+    <div><b id="cd-s">00</b><span>שניות</span></div>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-in">
+    <div class="bh">ב"ה</div>
+    <div class="ribbon">מיוחד לתושבי עפולה</div>
+    <h1><span>האתר המדליק של</span>בית חב"ד עפולה!</h1>
+    <p class="tag">מבצעים, מדווחים וזוכים בפרסים!</p>
+    <a class="btn gold big" href="#auth">✨ להרשמה ולדיווח</a>
+  </div>
+</header>
+
+<main>
+  <section class="card how">
+    <h2>איך משתתפים?</h2>
+    <p class="lead">נרשמים לאתר ומדווחים כל ערב של חנוכה. <b>כל משימה שמבצעים = כרטיס הגרלה!</b> אפשר לרשום עד 8 ילדים, וכל ילד צובר כרטיסים משלו.</p>
+    <ul class="tasks">
+      <li><i>🕯️</i><div><b>הדלקתי נרות חנוכה</b><span>נר ראשון, שני... עד נר שמיני</span></div></li>
+      <li><i>🪙</i><div><b>שמתי מטבע לצדקה</b><span>לפני ההדלקה או בכל זמן ביום</span></div></li>
+      <li><i>📜</i><div><b>אמרתי את 12 הפסוקים</b><span>המקרבים את הגאולה • <a href="#pesukim">לקריאת הפסוקים</a></span></div></li>
+    </ul>
+    <div class="bonus">
+      <div class="bonus-h">🎁 בונוס: 5 כרטיסים — "הדלקת חסד"</div>
+      <p>אם הדלקתי לפחות פעם אחת בחנוכה עם השכנים, עם ניצולי שואה, עם אנשים מבוגרים או עם מאושפזים במרכז הרפואי.</p>
+    </div>
+    <p class="note">שכחתם לדווח? אפשר לדווח גם על ערבים שעברו, עד תחילת ההגרלה.</p>
+  </section>
+
+  <section class="card prizes">
+    <h2>הגרלת ענק בין המשתתפים</h2>
+    <div class="pz">
+      <figure><img src="../assets/ch-bike.jpg" alt=""><figcaption>זוג אופניים</figcaption></figure>
+      <figure><img src="../assets/ch-menorah.jpg" alt=""><figcaption>חנוכיה יוקרתית</figcaption></figure>
+      <figure><img src="../assets/ch-books.jpg" alt=""><figcaption>ספרי קודש</figcaption></figure>
+    </div>
+    <p class="more">ועוד פרסים!</p>
+  </section>
+
+  <!-- כניסה / הרשמה -->
+  <section class="card auth" id="auth">
+    <div id="step-phone">
+      <h2>הרשמה וכניסה</h2>
+      <p class="lead">מזינים מספר טלפון נייד. נרשמתם כבר? נשלח לכם קוד ב-SMS לכניסה.</p>
+      <form id="f-phone" class="row">
+        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="050-0000000" required>
+        <button class="btn" type="submit">המשך ←</button>
+      </form>
+    </div>
+
+    <div id="step-code" hidden>
+      <h2>הזינו את הקוד</h2>
+      <p class="lead">שלחנו קוד ב-SMS למספר <b id="code-phone"></b></p>
+      <form id="f-code" class="row">
+        <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="קוד בן 6 ספרות" required>
+        <button class="btn" type="submit">כניסה</button>
+      </form>
+      <p class="small"><a href="#" id="code-resend">שליחת קוד חדש</a> • <a href="#" id="code-back">מספר אחר</a></p>
+    </div>
+
+    <form id="step-reg" hidden>
+      <h2>הרשמה</h2>
+      <p class="lead">טלפון: <b id="reg-phone"></b></p>
+      <label class="fld"><span>שם ההורה</span><input id="reg-parent" maxlength="60" required placeholder="שם פרטי ומשפחה"></label>
+      <div class="fld"><span>שמות הילדים (עד 8)</span>
+        <div id="reg-kids"></div>
+        <button type="button" class="btn light small" id="reg-add">+ ילד/ה נוסף/ת</button>
+        <p class="small" id="reg-over" hidden>מעבר ל-8 ילדים — הילדים הנוספים יחכו לאישור מנהל.</p>
+      </div>
+      <label class="chk"><input type="checkbox" id="reg-consent" required> אני מאשר/ת את תנאי ההשתתפות ושמירת הפרטים לצורך ההגרלה ויצירת קשר עם הזוכים.</label>
+      <label class="chk"><input type="checkbox" id="reg-photo"> (באם אזכה בהגרלה) אני מאשר/ת את הצגת תמונת הזוכה באתר.</label>
+      <button class="btn gold big" type="submit">✨ הרשמה</button>
+      <p class="small"><a href="#" id="reg-back">חזרה</a></p>
+    </form>
+    <div class="err" id="auth-err" hidden></div>
+  </section>
+
+  <!-- אזור אישי -->
+  <section class="card dash" id="dash" hidden>
+    <div class="dash-top">
+      <div><h2>שלום <span id="d-parent"></span>!</h2><p class="small">טלפון <span id="d-phone"></span> • <a href="#" id="d-logout">יציאה</a></p></div>
+      <div class="total"><b id="d-total">0</b><span>כרטיסים למשפחה</span></div>
+    </div>
+    <div class="closed" id="d-closed" hidden>הדיווח הסתיים — תודה לכל המשתתפים! ההגרלה בשידור חי באתר.</div>
+
+    <h3>📅 בחרו ערב לדיווח</h3>
+    <div class="nights" id="nights"></div>
+    <div class="night-head"><b id="nh-title"></b><button type="button" class="btn light small" id="all-on">✔ סמן הכל לכולם</button></div>
+    <div class="kids" id="kids"></div>
+    <div class="photo-row">
+      <label class="btn light small file">📷 העלאת תמונה מההדלקה (רשות)<input type="file" accept="image/*" id="ph-night" hidden></label>
+      <span class="small" id="ph-night-st"></span>
+    </div>
+
+    <h3>🎁 בונוס "הדלקת חסד" — 5 כרטיסים לכל ילד שהשתתף</h3>
+    <div class="kids bonus-kids" id="bonus"></div>
+    <div class="photo-row">
+      <label class="btn light small file">📷 העלאת תמונה מהדלקת החסד (רשות)<input type="file" accept="image/*" id="ph-bonus" hidden></label>
+      <span class="small" id="ph-bonus-st"></span>
+    </div>
+
+    <div class="save-st" id="save-st"></div>
+
+    <details class="manage">
+      <summary>👨‍👩‍👧 ניהול הילדים והפרטים</summary>
+      <div id="m-kids"></div>
+      <div class="row"><input id="m-new" maxlength="40" placeholder="שם ילד/ה להוספה"><button type="button" class="btn small" id="m-add">הוספה</button></div>
+      <p class="small" id="m-limit"></p>
+      <label class="chk"><input type="checkbox" id="m-photo"> (באם אזכה בהגרלה) אני מאשר/ת את הצגת תמונת הזוכה באתר.</label>
+    </details>
+  </section>
+
+  <section class="card pesukim" id="pesukim">
+    <h2>📜 12 הפסוקים</h2>
+    <p class="lead">שנים-עשר הפסוקים ומאמרי חז"ל שבחר הרבי לכל ילד וילדה — אומרים אותם כל יום!</p>
+    <ol id="psk"></ol>
+  </section>
+</main>
+
+<footer>
+  <div>בית חב"ד עפולה • חנוכה שמח!</div>
+  <div class="small">לפרטים: <a href="tel:0546510770">054-6510770</a> • <a href="tel:0544870806">054-4870806</a></div>
+  <div class="small"><a href="../">לאתר ההגרלות של בית חב"ד עפולה</a></div>
+</footer>
+
+<div class="toast" id="toast" hidden></div>
+<script src="../assets/config.js"></script>
+<script src="../assets/chanukah.js"></script>
+</body>
+</html>

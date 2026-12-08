@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ניהול • הגרלת חנוכה</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Suez+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/chanukah.css">
+<style>
+  body { background: #f6edd6; }
+  main { max-width: 1100px; margin: 0 auto; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stats div { background: var(--navy); color: #fff; border-radius: 14px; padding: 10px; text-align: center; }
+  .stats b { display: block; font-size: 28px; color: var(--gold); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { border-bottom: 1px solid #ecd9a6; padding: 8px 6px; text-align: right; vertical-align: top; }
+  th { background: var(--cream); position: sticky; top: 0; }
+  .kidl span { display: inline-block; background: var(--cream); border-radius: 8px; padding: 2px 8px; margin: 2px; }
+  .kidl span.p { background: #fde8e8; }
+  .pend { background: #fff8e1; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .tools input { max-width: 260px; font-size: 15px; padding: 8px 10px; }
+  #login { max-width: 420px; margin: 40px auto; text-align: center; }
+  .login-err { color: #8a1010; font-weight: 700; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <form class="card" id="login" hidden>
+    <h2>🔐 כניסת מנהל</h2>
+    <input type="password" id="pass" placeholder="סיסמת הניהול" style="text-align:center">
+    <div class="login-err" hidden></div>
+    <button class="btn" style="margin-top:12px">כניסה</button>
+  </form>
+
+  <div id="dash" hidden>
+    <section class="card">
+      <h2>🕯️ הגרלת חנוכה — ניהול</h2>
+      <p class="lead small" id="meta"></p>
+      <div class="stats" id="stats"></div>
+    </section>
+    <section class="card" id="pend-box" hidden>
+      <h2>ממתינים לאישור (יותר מ-8 ילדים)</h2>
+      <div id="pend"></div>
+    </section>
+    <section class="card">
+      <div class="tools">
+        <input id="q" placeholder="חיפוש שם / טלפון">
+        <button class="btn light small" id="csv">⬇ ייצוא לאקסל (CSV)</button>
+        <button class="btn light small" id="reload">↻ רענון</button>
+        <a class="btn light small" href="./">לאתר הדיווח</a>
+      </div>
+      <div style="overflow:auto;max-height:70vh"><table>
+        <thead><tr><th>הורה</th><th>טלפון</th><th>ילדים (כרטיסים)</th><th>סה"כ</th><th>תמונת זוכה</th><th>תמונות</th><th>נרשם</th></tr></thead>
+        <tbody id="tb"></tbody>
+      </table></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script src="../assets/config.js"></script>
+<script src="../assets/draw-common.js"></script>
+<script>
+(function () {
+  var $ = HG.$, esc = HG.esc, data = null;
+  function toast(m, e) { var t = $('toast'); t.textContent = m; t.className = 'toast' + (e ? ' err' : ''); t.hidden = false; setTimeout(function () { t.hidden = true; }, 3000); }
+  function d(v) { if (!v) return ''; var x = new Date(v); return x.getDate() + '.' + (x.getMonth() + 1) + ' ' + ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); }
+  function load() {
+    HG.api('hAdmin').then(function (r) { data = r; render(); $('dash').hidden = false; }).catch(function (e) { toast(e.message, true); });
+  }
+  function render() {
+    var f = data.families, kids = 0, tickets = 0, bonus = 0, photos = 0;
+    f.forEach(function (x) { kids += x.kids.filter(function (k) { return k.status === 'פעיל'; }).length; tickets += x.total; photos += x.photos.length; bonus += x.kids.filter(function (k) { return k.bonus; }).length; });
+    $('meta').textContent = 'נפתחו ' + data.openNights + ' ערבים מתוך 8 • ההגרלה: ' + d(data.drawAt) + (data.closed ? ' • הדיווח סגור' : '');
+    $('stats').innerHTML = [['משפחות', f.length], ['ילדים פעילים', kids], ['כרטיסי הגרלה', tickets], ['הדלקות חסד', bonus], ['תמונות', photos]]
+      .map(function (s) { return '<div><b>' + s[1] + '</b>' + s[0] + '</div>'; }).join('');
+    var pend = f.filter(function (x) { return x.pending; });
+    $('pend-box').hidden = !pend.length;
+    $('pend').innerHTML = pend.map(function (x) {
+      return '<div class="kid" style="margin:6px 0"><b>' + esc(x.parentName) + '</b> • ' + esc(x.phone) + ' • ' + x.kids.length + ' ילדים (' + x.pending + ' ממתינים) ' +
+        '<button class="btn small" data-ok="' + esc(x.phone) + '">✓ אישור</button> <button class="btn light small" data-no="' + esc(x.phone) + '">✕ דחייה</button></div>';
+    }).join('');
+    var q = $('q').value.trim();
+    $('tb').innerHTML = f.filter(function (x) { return !q || (x.parentName + ' ' + x.phone + ' ' + x.kids.map(function (k) { return k.name; }).join(' ')).indexOf(q) >= 0; })
+      .sort(function (a, b) { return b.total - a.total; })
+      .map(function (x) {
+        return '<tr class="' + (x.pending ? 'pend' : '') + '"><td><b>' + esc(x.parentName) + '</b></td><td>' + esc(x.phone) + '</td><td class="kidl">' +
+          x.kids.map(function (k) { return '<span class="' + (k.status !== 'פעיל' ? 'p' : '') + '">' + esc(k.name) + ' (' + k.tickets + (k.bonus ? ' 🎁' : '') + ')</span>'; }).join('') +
+          '</td><td><b>' + x.total + '</b></td><td>' + (x.photoOk ? '✓' : '') + '</td><td>' +
+          x.photos.map(function (p, i) { return '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + (p.kind === 'bonus' ? 'חסד' : 'נר ' + p.kind.replace('night', '')) + '</a>'; }).join(' ') +
+          '</td><td>' + d(x.created) + '</td></tr>';
+      }).join('');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ok || b.dataset.no) {
+      b.disabled = true;
+      HG.api('hApprove', { phone: b.dataset.ok || b.dataset.no, reject: !!b.dataset.no }).then(function (r) { data = r; render(); toast('עודכן'); }).catch(function (er) { toast(er.message, true); b.disabled = false; });
+    }
+  });
+  $('q').oninput = function () { if (data) render(); };
+  $('reload').onclick = load;
+  $('csv').onclick = function () {
+    if (!data) return;
+    var rows = [['שם ההורה', 'טלפון', 'שם הילד/ה', 'סטטוס', 'כרטיסים', 'ערבים שדווחו', 'הדלקת חסד', 'מאשר תמונת זוכה']];
+    data.families.forEach(function (x) { x.kids.forEach(function (k) { rows.push([x.parentName, x.phone, k.name, k.status, k.tickets, k.nights, k.bonus ? 'כן' : '', x.photoOk ? 'כן' : '']); }); });
+    var csv = '﻿' + rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'chanukah-participants.csv'; a.click();
+  };
+  HG.bindLogin(load);
+})();
+</script>
+</body>
+</html>
