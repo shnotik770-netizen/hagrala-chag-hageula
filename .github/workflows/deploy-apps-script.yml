@@ -1,0 +1,38 @@
+# כל דחיפה ל-main שמשנה את apps-script/ — נדחפת ל-Google Apps Script ומעדכנת את הפריסה הקיימת (אותה כתובת /exec).
+# דורש Secret בשם CLASPRC_JSON (תוכן הקובץ ~/.clasprc.json של חשבון chabadizrael אחרי clasp login).
+name: Deploy Apps Script
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/**']
+  workflow_dispatch:
+concurrency: apps-script-deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps-script
+    env:
+      DEPLOYMENT_ID: AKfycby6izrkvFnJvfkImMSl6BXKyPh9g7UxwEJbMgyRAvLHTR1aa6HUwVhN5AQ4bZxDFF60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Credentials
+        id: creds
+        env:
+          CLASPRC: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC" ]; then echo "::notice::Secret CLASPRC_JSON not set yet — skipping deploy"; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          printf '%s' "$CLASPRC" > ~/.clasprc.json
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - if: steps.creds.outputs.ok == 'true'
+        run: npm install -g @google/clasp@3.4.1
+      - name: Push code
+        if: steps.creds.outputs.ok == 'true'
+        run: clasp push --force
+      - name: Update the live deployment
+        if: steps.creds.outputs.ok == 'true'
+        run: clasp update-deployment "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
