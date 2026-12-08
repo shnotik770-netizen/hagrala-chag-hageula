@@ -88,7 +88,7 @@
         return '<tr class="' + (x.pending ? 'pend' : '') + '"><td><b>' + esc(x.parentName) + '</b></td><td>' + esc(x.phone) + '</td><td class="kidl">' +
           x.kids.map(function (k) { return '<span class="' + (k.status !== 'פעיל' ? 'p' : '') + '">' + esc(k.name) + ' (' + k.tickets + (k.bonus ? ' 🎁' : '') + ')</span>'; }).join('') +
           '</td><td><b>' + x.total + '</b></td><td>' + (x.photoOk ? '✓' : '') + '</td><td>' +
-          x.photos.map(function (p, i) { return '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + (p.kind === 'bonus' ? 'חסד' : 'נר ' + p.kind.replace('night', '')) + '</a>'; }).join(' ') +
+          (x.photos.length ? x.photos.length + ' (בלשונית "חנוכה תמונות" בגיליון)' : '') +
           '</td><td>' + d(x.created) + '</td></tr>';
       }).join('');
   }

@@ -1254,7 +1254,7 @@ function secureRandom_() {
  *  הגרלת חנוכה — אתר דיווח יומי (chanukah/)
  *  נרשמים בטלפון, מוסיפים עד 8 ילדים (יותר — באישור מנהל), ומדווחים כל ערב:
  *  הדלקה, צדקה, 12 הפסוקים — כל משימה = כרטיס. בונוס "הדלקת חסד" = 5 כרטיסים לילד.
- *  כניסה חוזרת בקוד SMS. תמונות (רשות) נשמרות בתיקייה ב-Google Drive.
+ *  כניסה חוזרת בקוד SMS. תמונות (רשות) נשמרות בלשונית "חנוכה תמונות" בגיליון.
  * ===================================================================== */
 var H = {
   FIRST_NIGHT: '2026-12-04', // ערב נר ראשון — יום שישי, אור לכ"ה כסלו תשפ"ז (אפשר לדרוס ב-HANUKKAH_FIRST_NIGHT)
@@ -1269,7 +1269,7 @@ var HS = { FAM: 'חנוכה משפחות', KIDS: 'חנוכה ילדים', REP: '
 HEADERS[HS.FAM] = ['טלפון', 'שם ההורה', 'נרשם', 'עודכן', 'מקסימום ילדים', 'בקשה למנהל', 'מאשר תמונת זוכה באתר'];
 HEADERS[HS.KIDS] = ['מזהה', 'טלפון', 'שם הילד/ה', 'סטטוס', 'נוסף'];
 HEADERS[HS.REP] = ['מפתח', 'מזהה ילד', 'טלפון', 'ערב', 'הדלקה', 'צדקה', '12 פסוקים', 'בונוס: הדלקת חסד', 'עם מי', 'עודכן'];
-HEADERS[HS.PHOTOS] = ['זמן', 'טלפון', 'סוג', 'קישור', 'מזהה קובץ'];
+HEADERS[HS.PHOTOS] = ['זמן', 'טלפון', 'סוג', 'מיקום', 'שם הקובץ', 'תמונה'];
 
 function hFirstNight_() { return prop_('HANUKKAH_FIRST_NIGHT') || H.FIRST_NIGHT; }
 function hTodayStr_() { return Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd'); }
@@ -1462,28 +1462,29 @@ function hSave_(body) {
   return { ok: true, data: hData_(phone) };
 }
 
-/* ---- תמונה (רשות): נשמרת בתיקייה פרטית ב-Drive של החשבון ---- */
-function hFolder_() {
-  var id = prop_('HANUKKAH_FOLDER');
-  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
-  var f = DriveApp.createFolder('הגרלת חנוכה תשפ"ז — תמונות הדלקה');
-  PropertiesService.getScriptProperties().setProperty('HANUKKAH_FOLDER', f.getId());
-  return f;
-}
+/* ---- תמונה (רשות): נשמרת כתמונה בתוך לשונית "חנוכה תמונות" בגיליון (בלי הרשאת Drive נוספת) ---- */
 function hPhoto_(body) {
   var phone = hAuth_(body);
   var kind = String(body.kind || '');
   if (!/^(night[1-8]|bonus)$/.test(kind)) throw userError_('סוג תמונה לא תקין.');
-  var m = String(body.data || '').match(/^data:image\/(jpeg|png|webp);base64,(.+)$/);
+  var m = String(body.data || '').match(/^data:image\/(jpeg|png);base64,(.+)$/);
   if (!m) throw userError_('קובץ התמונה לא תקין.');
   var bytes = Utilities.base64Decode(m[2]);
-  if (bytes.length > 4 * 1024 * 1024) throw userError_('התמונה גדולה מדי.');
+  if (bytes.length > 1900 * 1024) throw userError_('התמונה גדולה מדי.');
   var cache = CacheService.getScriptCache(), n = Number(cache.get('hph_' + phone) || 0);
   if (n >= 30) throw userError_('הועלו הרבה תמונות היום. נסו מחר.');
   cache.put('hph_' + phone, String(n + 1), 21600);
   var name = phone + '_' + kind + '_' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'MMdd-HHmmss') + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]);
-  var file = hFolder_().createFile(Utilities.newBlob(bytes, 'image/' + m[1], name));
-  sheet_(HS.PHOTOS).appendRow([new Date(), "'" + phone, kind, file.getUrl(), file.getId()]);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = sheet_(HS.PHOTOS);
+    sh.appendRow([new Date(), "'" + phone, kind, 'תמונה בעמודה F', name]);
+    var row = sh.getLastRow();
+    sh.setRowHeight(row, 160);
+    var img = sh.insertImage(Utilities.newBlob(bytes, 'image/' + m[1], name), 6, row);
+    var h = img.getHeight(), w = img.getWidth();
+    if (h > 150) { img.setWidth(Math.round(w * 150 / h)).setHeight(150); }
+  } finally { lock.releaseLock(); }
   return { ok: true, data: hData_(phone) };
 }
 
@@ -1537,5 +1538,3 @@ function hApprove_(body) {
   return hAdmin_();
 }
 
-/** מריצים פעם אחת מהעורך כדי לאשר גישה ל-Drive (לשמירת תמונות). */
-function authorizeDrive() { hFolder_(); }

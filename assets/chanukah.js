@@ -261,7 +261,7 @@
     st.textContent = 'מעלה…';
     var img = new Image(), url = URL.createObjectURL(f);
     img.onload = function () {
-      var max = 1280, w = img.naturalWidth, h = img.naturalHeight, sc = Math.min(1, max / Math.max(w, h));
+      var w = img.naturalWidth, h = img.naturalHeight, sc = Math.min(1, 1000 / Math.max(w, h), Math.sqrt(900000 / (w * h)));
       var c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
