@@ -126,3 +126,7 @@ footer { text-align: center; padding: 20px 12px 40px; color: var(--navy); font-w
 }
 
 .setup-note { margin-bottom: 14px; background: #fff3cd; border: 2px solid #f2c14e; border-radius: 14px; padding: 12px; text-align: center; font-weight: 800; color: #6b4b12; }
+
+.join { text-align: center; background: linear-gradient(180deg, #1b3275, #0f1f4d); border-color: #f2c14e; color: #fff; }
+.join h2 { color: #f2c14e; }
+.join .lead b { color: #f2c14e; }
