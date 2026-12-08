@@ -125,6 +125,15 @@
     return d.getDate() + '.' + (d.getMonth() + 1);
   }
   function rep(kid, n) { return (kid.reports && kid.reports[n]) || {}; }
+  function nightEntry(k, n) {
+    var r = Object.assign({ candle: false, tzedaka: false, pesukim: false, chesed: false, with: '' }, rep(k, n));
+    k.reports = k.reports || {}; k.reports[n] = r;
+    return r;
+  }
+  function queueNight(k, n) {
+    var r = nightEntry(k, n);
+    queue({ kidId: k.id, night: n, candle: r.candle, tzedaka: r.tzedaka, pesukim: r.pesukim, chesed: r.chesed, with: r.with });
+  }
 
   /* ---------- חנוכיה לכל ילד: נר לכל ערב — דולק אם דווח, חלש אם לא ---------- */
   var CANDLE_X = [0, 332, 292, 252, 212, 148, 108, 68, 28]; // נר ראשון מימין
@@ -132,7 +141,7 @@
   function nightState(k, n) {
     if (n > D.openNights) return 'off';
     var r = rep(k, n), c = (r.candle ? 1 : 0) + (r.tzedaka ? 1 : 0) + (r.pesukim ? 1 : 0);
-    return c === 3 ? 'full' : c ? 'lit' : 'dim';
+    return c === 3 ? 'full' : (c || r.chesed) ? 'lit' : 'dim';
   }
   function flame(x, y, cls) {
     return '<g class="fl ' + cls + '" transform="translate(' + x + ' ' + y + ')"><circle class="glow" r="17" cy="-12"/>' +
@@ -159,6 +168,7 @@
         '<rect class="cnd" x="' + (x - 5) + '" y="64" width="10" height="28" rx="2"/>' +
         (st === 'off' ? '' : flame(x, 64, st)) +
         '<text class="num" x="' + x + '" y="26">' + n + '</text>' +
+        (st !== 'off' && rep(k, n).chesed ? '<text class="hrt" x="' + x + '" y="122">❤</text>' : '') +
         '<rect class="hit" x="' + (x - 19) + '" y="8" width="38" height="124"/></g>';
     }
     return '<svg class="menorah' + (mini ? ' mini' : '') + '" viewBox="0 0 360 244" role="img" aria-label="חנוכיה של ' + esc(k.name) + '">' + g + '</svg>';
@@ -201,23 +211,28 @@
     }).join('');
     renderModal();
 
-    $('bonus').innerHTML = active.map(function (k) {
-      var b = rep(k, 'B');
-      return '<div class="kid"><b>' + esc(k.name) + '</b><button type="button" class="tgb' + (b.done ? ' on' : '') + '" data-bkid="' + esc(k.id) + '"' + (D.closed ? ' disabled' : '') + '>' + (b.done ? '✓ השתתף/ה' : 'השתתף/ה בהדלקת חסד') + '</button>' +
-        '<select data-wkid="' + esc(k.id) + '"' + (D.closed ? ' disabled' : '') + '><option value="">עם מי הדלקנו?</option>' + BONUS_WITH.map(function (w) { return '<option' + (b.with === w ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></div>';
-    }).join('') || '<p class="small">אין ילדים פעילים.</p>';
-
-    var phN = (D.photos || []).filter(function (p) { return p.kind === 'night' + night; }).length;
-    var phB = (D.photos || []).filter(function (p) { return p.kind === 'bonus'; }).length;
-    $('ph-night-st').textContent = phN ? '✓ הועלו ' + phN + ' תמונות ללילה הזה' : '';
-    $('ph-bonus-st').textContent = phB ? '✓ הועלו ' + phB + ' תמונות' : '';
-
     $('m-kids').innerHTML = D.kids.map(function (k) {
       return '<div class="mk"><input data-mid="' + esc(k.id) + '" value="' + esc(k.name) + '" maxlength="40">' + (k.status !== 'פעיל' ? '<em>ממתין לאישור</em>' : '') +
         '<button type="button" class="btn light small" data-mdel="' + esc(k.id) + '" title="הסרה">🗑</button></div>';
     }).join('');
     var pendN = D.kids.filter(function (k) { return k.status !== 'פעיל'; }).length;
     $('m-limit').textContent = pendN ? pendN + ' ילדים ממתינים לאישור מנהל.' : '';
+  }
+
+  /* ---------- תמונה: משויכת לילד אחד או כמה ילדים שבתמונה ---------- */
+  var phOpen = false, phKind = 'night';
+  function photoPanel(k, sn) {
+    var mine = (D.photos || []).filter(function (p) { return (p.kids || []).indexOf(k.id) >= 0 && (p.kind === 'night' + sn || p.kind === 'chesed' + sn); }).length;
+    var active = D.kids.filter(function (x) { return x.status === 'פעיל'; });
+    if (!phOpen) return '<div class="km-photo"><button type="button" class="km-phbtn" data-phopen="1">📷 הוספת תמונה מ' + NIGHT_NAMES[sn] + ' (רשות)</button>' +
+      (mine ? '<span class="km-phst">✓ ' + mine + ' תמונות של ' + esc(k.name) + ' בלילה הזה</span>' : '') + '</div>';
+    return '<div class="km-photo open"><b>📷 תמונה מ' + NIGHT_NAMES[sn] + '</b>' +
+      '<div class="ph-kind"><button type="button" data-phk="night" class="' + (phKind === 'night' ? 'on' : '') + '">🕯️ הדלקה</button><button type="button" data-phk="chesed" class="' + (phKind === 'chesed' ? 'on' : '') + '">🎁 הדלקת חסד</button></div>' +
+      '<div class="ph-who"><span>מי בתמונה?</span>' + active.map(function (x) {
+        return '<label><input type="checkbox" class="ph-kid" value="' + esc(x.id) + '"' + (x.id === k.id ? ' checked' : '') + '> ' + esc(x.name) + '</label>';
+      }).join('') + '</div>' +
+      '<label class="btn gold small file">בחירת תמונה והעלאה<input type="file" accept="image/*" id="ph-file" data-sn="' + sn + '" hidden></label> <button type="button" class="km-phcancel" data-phopen="0">ביטול</button>' +
+      '<div class="km-phst" id="ph-st"></div></div>';
   }
 
   /* ---------- חלון הדיווח של ילד ---------- */
@@ -227,7 +242,7 @@
     var k = openKid && D && D.kids.filter(function (x) { return x.id === openKid && x.status === 'פעיל'; })[0];
     if (!k) { m.hidden = true; document.body.classList.remove('modal-open'); return; }
     if (!selNight[k.id] || selNight[k.id] > D.openNights) selNight[k.id] = night;
-    var sn = selNight[k.id], r = rep(k, sn), b = rep(k, 'B');
+    var sn = selNight[k.id], r = rep(k, sn);
     var litN = 0; for (var n = 1; n <= 8; n++) if (/lit|full/.test(nightState(k, n))) litN++;
     $('km-body').innerHTML =
       '<div class="kid-h"><b>' + esc(k.name) + '</b><span>🎟 ' + k.tickets + ' כרטיסים • 🕯️ ' + litN + ' נרות דולקים</span></div>' +
@@ -237,7 +252,10 @@
         return '<button type="button" data-kid="' + esc(k.id) + '" data-sn="' + sn + '" data-t="' + t.k + '" class="' + (r[t.k] ? 'on' : '') + '"' + (D.closed ? ' disabled' : '') + '><i>' + t.i + '</i>' + t.t + '</button>';
       }).join('') + '</div>' +
       '<button type="button" class="km-all" data-allk="' + esc(k.id) + '" data-sn="' + sn + '"' + (D.closed ? ' disabled' : '') + '>✔ סמן את שלוש המשימות ל' + NIGHT_NAMES[sn] + '</button>' +
-      '<div class="km-bonus"><b>🎁 הדלקת חסד (5 כרטיסים)</b><button type="button" class="tgb' + (b.done ? ' on' : '') + '" data-bkid="' + esc(k.id) + '"' + (D.closed ? ' disabled' : '') + '>' + (b.done ? '✓ השתתף/ה' : 'השתתף/ה בהדלקת חסד') + '</button></div>' +
+      '<div class="km-bonus' + (r.chesed ? ' on' : '') + '"><div><b>🎁 הדלקת חסד ב' + NIGHT_NAMES[sn] + '</b><span>+5 כרטיסים • הדלקה עם שכנים, ניצולי שואה, מבוגרים או מאושפזים</span></div>' +
+        '<button type="button" class="tgb' + (r.chesed ? ' on' : '') + '" data-ckid="' + esc(k.id) + '" data-sn="' + sn + '"' + (D.closed ? ' disabled' : '') + '>' + (r.chesed ? '✓ הדלקנו' : 'הדלקנו הלילה') + '</button>' +
+        (r.chesed ? '<select data-wkid="' + esc(k.id) + '" data-sn="' + sn + '"' + (D.closed ? ' disabled' : '') + '><option value="">עם מי הדלקנו?</option>' + BONUS_WITH.map(function (w) { return '<option' + (r.with === w ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select>' : '') + '</div>' +
+      photoPanel(k, sn) +
       '<button type="button" class="btn gold big km-done" data-close="1">סיום ✓</button>';
     if (m.hidden) { m.hidden = false; document.body.classList.add('modal-open'); }
   }
@@ -264,33 +282,32 @@
     var b = e.target.closest('button');
     if (!b || !D) return;
     if (b.dataset.n) { night = Number(b.dataset.n); selNight = {}; render(); return; }
-    if (b.dataset.open) { openKid = b.dataset.open; selNight[openKid] = night; renderModal(); return; }
+    if (b.dataset.open) { openKid = b.dataset.open; selNight[openKid] = night; phOpen = false; renderModal(); return; }
     if (b.dataset.close) { openKid = null; renderModal(); return; }
     if (b.dataset.allk) {
       var ka = D.kids.filter(function (k) { return k.id === b.dataset.allk; })[0], sna = Number(b.dataset.sn);
-      ka.reports = ka.reports || {}; ka.reports[sna] = { candle: true, tzedaka: true, pesukim: true };
-      queue({ kidId: ka.id, night: sna, candle: true, tzedaka: true, pesukim: true });
+      var ra = nightEntry(ka, sna); ra.candle = ra.tzedaka = ra.pesukim = true;
+      queueNight(ka, sna);
       render(); return;
     }
     if (b.dataset.t) {
       var kid = D.kids.filter(function (k) { return k.id === b.dataset.kid; })[0];
       var sn = Number(b.dataset.sn) || night;
-      var r = Object.assign({ candle: false, tzedaka: false, pesukim: false }, rep(kid, sn));
+      var r = nightEntry(kid, sn);
       r[b.dataset.t] = !r[b.dataset.t];
-      kid.reports = kid.reports || {}; kid.reports[sn] = r;
-      queue({ kidId: kid.id, night: sn, candle: r.candle, tzedaka: r.tzedaka, pesukim: r.pesukim });
+      queueNight(kid, sn);
       render();
       return;
     }
-    if (b.dataset.bkid) {
-      var k2 = D.kids.filter(function (k) { return k.id === b.dataset.bkid; })[0];
-      var br = Object.assign({ done: false, with: '' }, rep(k2, 'B'));
-      br.done = !br.done;
-      k2.reports = k2.reports || {}; k2.reports.B = br;
-      queue({ kidId: k2.id, night: 'B', done: br.done, with: br.with });
+    if (b.dataset.ckid) {
+      var k2 = D.kids.filter(function (k) { return k.id === b.dataset.ckid; })[0], snc = Number(b.dataset.sn);
+      var rc = nightEntry(k2, snc); rc.chesed = !rc.chesed; if (!rc.chesed) rc.with = '';
+      queueNight(k2, snc);
       render();
       return;
     }
+    if (b.dataset.phopen) { phOpen = b.dataset.phopen === '1'; renderModal(); return; }
+    if (b.dataset.phk) { phKind = b.dataset.phk; renderModal(); return; }
     if (b.dataset.mdel) {
       var k3 = D.kids.filter(function (k) { return k.id === b.dataset.mdel; })[0];
       if (!window.confirm('להסיר את ' + k3.name + '? הדיווחים שלו/ה לא ייספרו.')) return;
@@ -310,9 +327,8 @@
     if (!D || D.closed) return;
     D.kids.forEach(function (k) {
       if (k.status !== 'פעיל') return;
-      var r = { candle: true, tzedaka: true, pesukim: true };
-      k.reports = k.reports || {}; k.reports[night] = r;
-      queue({ kidId: k.id, night: night, candle: true, tzedaka: true, pesukim: true });
+      var r = nightEntry(k, night); r.candle = r.tzedaka = r.pesukim = true;
+      queueNight(k, night);
     });
     selNight = {};
     render();
@@ -320,19 +336,19 @@
   document.addEventListener('change', function (e) {
     var s = e.target;
     if (s.dataset && s.dataset.wkid) {
-      var k = D.kids.filter(function (x) { return x.id === s.dataset.wkid; })[0];
-      var br = Object.assign({ done: false, with: '' }, rep(k, 'B'));
-      br.with = s.value; if (s.value) br.done = true;
-      k.reports = k.reports || {}; k.reports.B = br;
-      queue({ kidId: k.id, night: 'B', done: br.done, with: br.with });
+      var k = D.kids.filter(function (x) { return x.id === s.dataset.wkid; })[0], snw = Number(s.dataset.sn);
+      var rw = nightEntry(k, snw); rw.with = s.value; rw.chesed = true;
+      queueNight(k, snw);
       render();
     } else if (s.dataset && s.dataset.mid) {
       var v = s.value.trim();
       if (v) flush({ kids: [{ id: s.dataset.mid, name: v }] });
     } else if (s.id === 'm-photo') {
       flush({ photoOk: s.checked }).then(function () { toast(s.checked ? 'תודה! אישרתם הצגת תמונה אם תזכו' : 'עודכן'); });
-    } else if (s.id === 'ph-night' || s.id === 'ph-bonus') {
-      upload(s, s.id === 'ph-night' ? 'night' + night : 'bonus');
+    } else if (s.id === 'ph-file') {
+      var kids = [].map.call(document.querySelectorAll('.ph-kid:checked'), function (c) { return c.value; });
+      if (!kids.length) { s.value = ''; return toast('סמנו מי בתמונה', true); }
+      upload(s, phKind + s.dataset.sn, kids);
     }
   });
   $('m-add').onclick = function () {
@@ -343,11 +359,11 @@
   $('d-logout').onclick = function (e) { e.preventDefault(); setTok(null); D = null; showAuth(); $('phone').value = ''; };
 
   /* ---------- העלאת תמונה (מוקטנת בדפדפן) ---------- */
-  function upload(input, kind) {
+  function upload(input, kind, kids) {
     var f = input.files && input.files[0];
     input.value = '';
     if (!f) return;
-    var st = $(kind === 'bonus' ? 'ph-bonus-st' : 'ph-night-st');
+    var st = $('ph-st');
     st.textContent = 'מעלה…';
     var img = new Image(), url = URL.createObjectURL(f);
     img.onload = function () {
@@ -358,8 +374,8 @@
       var tc = document.createElement('canvas'), ts = Math.min(1, 320 / Math.max(c.width, c.height));
       tc.width = Math.round(c.width * ts); tc.height = Math.round(c.height * ts);
       tc.getContext('2d').drawImage(c, 0, 0, tc.width, tc.height);
-      api('hPhoto', { kind: kind, data: c.toDataURL('image/jpeg', 0.82), thumb: tc.toDataURL('image/jpeg', 0.7) })
-        .then(function (r) { D = r.data; render(); toast('📷 התמונה הועלתה, תודה!'); })
+      api('hPhoto', { kind: kind, kids: kids, data: c.toDataURL('image/jpeg', 0.82), thumb: tc.toDataURL('image/jpeg', 0.7) })
+        .then(function (r) { D = r.data; phOpen = false; render(); toast('📷 התמונה הועלתה, תודה!'); })
         .catch(function (er) { st.textContent = ''; toast(er.message, true); });
     };
     img.onerror = function () { st.textContent = ''; toast('לא הצלחנו לקרוא את התמונה.', true); };

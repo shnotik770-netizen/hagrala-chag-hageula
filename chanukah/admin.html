@@ -111,11 +111,11 @@
       photosBy = {};
       r.photos.forEach(function (p) { (photosBy[p.phone] = photosBy[p.phone] || []).push(p); });
       if (data) renderFams();
-      var kinds = function (k) { return k === 'bonus' ? 'הדלקת חסד' : 'נר ' + k.replace('night', ''); };
+      var kinds = function (k) { return k === 'bonus' ? 'הדלקת חסד' : /^chesed/.test(k) ? 'הדלקת חסד • נר ' + k.replace('chesed', '') : 'נר ' + k.replace('night', ''); };
       $('ph-meta').innerHTML = r.photos.length ? r.photos.length + ' תמונות • התמונות בגודל מלא נמצאות גם <a href="' + esc(r.sheetUrl) + '" target="_blank" rel="noopener">בגיליון, בלשונית "חנוכה תמונות"</a>' : 'עוד לא הועלו תמונות.';
       $('phgrid').innerHTML = r.photos.map(function (p) {
         return '<figure>' + (p.thumb ? '<img src="' + p.thumb + '" alt="">' : '<div style="height:150px;display:grid;place-items:center" class="small">תמונה בגיליון</div>') +
-          '<figcaption><b>' + esc(p.parent || p.phone) + '</b>' + esc(kinds(p.kind)) + ' • ' + d(p.at) + '</figcaption></figure>';
+          '<figcaption><b>' + esc(p.parent || p.phone) + '</b>' + (p.kids && p.kids.length ? '👧 ' + esc(p.kids.join(', ')) + '<br>' : '') + esc(kinds(p.kind)) + ' • ' + d(p.at) + '</figcaption></figure>';
       }).join('');
     }).catch(function (e) { $('ph-meta').textContent = /פעולה לא מוכרת/.test(e.message) ? 'הצגת התמונות תעבוד אחרי עדכון השרת.' : e.message; });
   }
@@ -142,9 +142,10 @@
   }
   var openF = {}, photosBy = {};
   function nightCell(g) {
-    var c = (g || '').length;
+    g = g || '';
+    var c = g.replace('h', '').length, h = g.indexOf('h') >= 0;
     return '<td class="nt ' + (c === 3 ? 'f' : c ? 'p' : 'z') + '" title="' + (g.indexOf('c') >= 0 ? 'הדלקה ' : '') + (g.indexOf('t') >= 0 ? 'צדקה ' : '') + (g.indexOf('p') >= 0 ? '12 פסוקים' : '') + '">' +
-      (c ? c : '—') + '</td>';
+      (c ? c : (h ? '' : '—')) + (h ? '<span style="color:#d12">❤</span>' : '') + '</td>';
   }
   function renderFams() {
     var q = $('q').value.trim(), srt = $('sort').value, flt = $('filt').value;
@@ -174,12 +175,12 @@
           '<div class="acts"><a class="btn light small" href="tel:' + esc(x.phone) + '">📞 ' + esc(x.phone) + '</a><a class="btn light small" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">💬 וואטסאפ</a>' +
           (x.pending ? '<button class="btn small" data-ok="' + esc(x.phone) + '">✓ אישור ' + x.pending + ' ילדים ממתינים</button><button class="btn light small" data-no="' + esc(x.phone) + '">✕ דחייה</button>' : '') + '</div>' +
           '<div class="cons">נרשם: ' + d(x.created) + ' • עדכון אחרון: ' + d(x.updated) + ' • תמונת זוכה באתר: ' + (x.photoOk ? '✓ מאשר' : '✗ לא') + ' • עדכונים: ' + (x.updatesOk ? '✓ מסכים' : '✗ לא') + '</div>' +
-          '<div class="small">בכל לילה: כמה משימות דווחו מתוך 3 (הדלקה, צדקה, 12 פסוקים)</div><div style="overflow:auto"><table class="kt"><thead><tr><th style="text-align:right">ילד/ה</th>' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return '<th>' + n + '</th>'; }).join('') + '<th>חסד</th><th>🎟</th></tr></thead><tbody>' +
+          '<div class="small">בכל לילה: כמה משימות דווחו מתוך 3 (הדלקה, צדקה, 12 פסוקים) • ❤ = הדלקת חסד באותו לילה</div><div style="overflow:auto"><table class="kt"><thead><tr><th style="text-align:right">ילד/ה</th>' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return '<th>' + n + '</th>'; }).join('') + '<th>חסד</th><th>🎟</th></tr></thead><tbody>' +
           x.kids.map(function (k) {
             return '<tr><td class="n">' + esc(k.name) + (k.status !== 'פעיל' ? ' <span class="small">(ממתין)</span>' : '') + '</td>' +
               (k.grid || ['', '', '', '', '', '', '', '']).map(nightCell).join('') + '<td>' + (k.bonus ? '🎁' : '') + '</td><td><b>' + k.tickets + '</b></td></tr>';
           }).join('') + '</tbody></table></div>' +
-          (ph.length ? '<div class="fph">' + ph.map(function (p) { return p.thumb ? '<img src="' + p.thumb + '" title="' + esc(p.kind) + '">' : ''; }).join('') + '</div>' : '') +
+          (ph.length ? '<div class="fph">' + ph.map(function (p) { return p.thumb ? '<img src="' + p.thumb + '" title="' + esc((p.kids || []).join(', ') + ' • ' + p.kind) + '">' : ''; }).join('') + '</div>' : '') +
           '</div>';
       }
       return '<div class="fam' + (x.pending ? ' pend' : '') + '"><button type="button" class="fam-row" data-fam="' + esc(x.phone) + '">' +

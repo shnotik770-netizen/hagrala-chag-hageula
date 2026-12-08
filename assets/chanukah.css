@@ -210,3 +210,20 @@ footer { text-align: center; padding: 20px 12px 40px; color: var(--navy); font-w
 .km-bonus .tgb.on { background: #fff0ef; border-color: var(--red); color: var(--red); }
 .km-done { display: flex; width: 100%; margin-top: 14px; }
 body.modal-open { overflow: hidden; }
+
+.menorah .hrt { fill: #ff5d6c; font-size: 11px; text-anchor: middle; }
+.km-bonus { display: grid; grid-template-columns: 1fr auto; }
+.km-bonus span { display: block; font-size: 12px; color: #cfe0ff; font-weight: 500; }
+.km-bonus.on { background: rgba(255, 93, 108, .18); box-shadow: inset 0 0 0 1.5px #ff8a95; }
+.km-bonus select { grid-column: 1 / -1; font-size: 15px; padding: 8px 10px; }
+.km-photo { margin-top: 12px; background: rgba(255,255,255,.08); border-radius: 14px; padding: 10px 12px; }
+.km-phbtn, .km-phcancel { border: 1.5px solid rgba(255,224,138,.7); background: transparent; color: #ffe08a; border-radius: 12px; padding: 8px 12px; font: inherit; font-weight: 800; cursor: pointer; }
+.km-phst { display: block; margin-top: 6px; font-size: 13px; color: #b9f3c8; }
+.km-photo.open b { display: block; color: #ffe08a; margin-bottom: 8px; }
+.ph-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.ph-kind button { border: 1.5px solid #d8c18a; background: #fff; color: var(--navy); border-radius: 10px; padding: 7px; font: inherit; font-weight: 800; cursor: pointer; }
+.ph-kind button.on { background: #ffe08a; }
+.ph-who { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 10px; font-size: 15px; }
+.ph-who span { font-weight: 800; color: #cfe0ff; width: 100%; }
+.ph-who label { display: inline-flex; gap: 5px; align-items: center; background: rgba(255,255,255,.1); border-radius: 999px; padding: 4px 10px; }
+.ph-who input { width: 18px; height: 18px; }

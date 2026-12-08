@@ -1269,8 +1269,8 @@ var H = {
 var HS = { FAM: 'חנוכה משפחות', KIDS: 'חנוכה ילדים', REP: 'חנוכה דיווחים', PHOTOS: 'חנוכה תמונות' };
 HEADERS[HS.FAM] = ['טלפון', 'שם ההורה', 'נרשם', 'עודכן', 'מקסימום ילדים', 'בקשה למנהל', 'מאשר תמונת זוכה באתר', 'תושב/ת עפולה', 'מסכים/ה לקבל עדכונים'];
 HEADERS[HS.KIDS] = ['מזהה', 'טלפון', 'שם הילד/ה', 'סטטוס', 'נוסף'];
-HEADERS[HS.REP] = ['מפתח', 'מזהה ילד', 'טלפון', 'ערב', 'הדלקה', 'צדקה', '12 פסוקים', 'בונוס: הדלקת חסד', 'עם מי', 'עודכן'];
-HEADERS[HS.PHOTOS] = ['זמן', 'טלפון', 'סוג', 'מיקום', 'שם הקובץ', 'תמונה', 'תמונה מוקטנת (לדף הניהול)'];
+HEADERS[HS.REP] = ['מפתח', 'מזהה ילד', 'טלפון', 'לילה', 'הדלקה', 'צדקה', '12 פסוקים', 'הדלקת חסד', 'עם מי', 'עודכן'];
+HEADERS[HS.PHOTOS] = ['זמן', 'טלפון', 'סוג', 'מיקום', 'שם הקובץ', 'תמונה', 'תמונה מוקטנת (לדף הניהול)', 'ילדים בתמונה'];
 
 function hFirstNight_() { return prop_('HANUKKAH_FIRST_NIGHT') || H.FIRST_NIGHT; }
 function hTodayStr_() { return Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd'); }
@@ -1365,6 +1365,13 @@ function hRegister_(body) {
 }
 
 /* ---- נתוני משפחה ---- */
+function hBool_(v) { return v === true || v === 'TRUE'; }
+/** שורת דיווח → אובייקט. 'B' = דיווח בונוס ישן (פעם אחת לכל החג); בלילות: 3 משימות + הדלקת חסד של אותו לילה. */
+function hParseRep_(r) {
+  return String(r[3]) === 'B' ? { done: hBool_(r[7]), with: String(r[8] || '') }
+    : { candle: hBool_(r[4]), tzedaka: hBool_(r[5]), pesukim: hBool_(r[6]), chesed: hBool_(r[7]), with: String(r[8] || '') };
+}
+
 function hData_(phone) {
   var fr = hFamRow_(phone);
   if (!fr) throw userError_('הטלפון לא רשום.');
@@ -1375,12 +1382,10 @@ function hData_(phone) {
   rows_(HS.REP).forEach(function (r) {
     if (String(r[2]).replace(/^'/, '') !== phone) return;
     var kid = String(r[1]), night = String(r[3]);
-    (reps[kid] = reps[kid] || {})[night] = night === 'B'
-      ? { done: r[7] === true || r[7] === 'TRUE', with: String(r[8] || '') }
-      : { candle: r[4] === true || r[4] === 'TRUE', tzedaka: r[5] === true || r[5] === 'TRUE', pesukim: r[6] === true || r[6] === 'TRUE' };
+    (reps[kid] = reps[kid] || {})[night] = hParseRep_(r);
   });
   var photos = rows_(HS.PHOTOS).filter(function (r) { return String(r[1]).replace(/^'/, '') === phone; })
-    .map(function (r) { return { kind: String(r[2]), at: r[0] }; });
+    .map(function (r) { return { kind: String(r[2]), at: r[0], kids: String(r[7] || '').split(',').filter(Boolean) }; });
   kids.forEach(function (k) { k.reports = reps[k.id] || {}; k.tickets = hKidTickets_(k); });
   return {
     phone: phone, parentName: String(f[1]).replace(/^'/, ''), maxKids: Number(f[4]) || H.MAX_KIDS, request: String(f[5] || ''),
@@ -1393,11 +1398,15 @@ function hData_(phone) {
 function hKidTickets_(k) {
   if (k.status !== 'פעיל') return 0;
   var t = 0;
+  var chesedNights = 0, legacy = false;
   Object.keys(k.reports || {}).forEach(function (n) {
     var r = k.reports[n];
-    if (n === 'B') { if (r.done) t += H.BONUS_TICKETS; return; }
+    if (n === 'B') { legacy = !!r.done; return; }
     H.TASKS.forEach(function (x) { if (r[x]) t++; });
+    if (r.chesed) chesedNights++;
   });
+  if (!chesedNights && legacy) chesedNights = 1; // דיווח בונוס מהגרסה הקודמת
+  t += chesedNights * H.BONUS_TICKETS;
   return t;
 }
 
@@ -1412,9 +1421,9 @@ function hStats_() {
   var st = { candle: 0, tzedaka: 0, pesukim: 0, bonus: 0, kids: Object.keys(active).length };
   rows_(HS.REP).forEach(function (r) {
     if (!active[String(r[1])]) return;
-    var t = function (v) { return v === true || v === 'TRUE'; };
-    if (String(r[3]) === 'B') { if (t(r[7])) st.bonus += H.BONUS_TICKETS; return; }
-    if (t(r[4])) st.candle++; if (t(r[5])) st.tzedaka++; if (t(r[6])) st.pesukim++;
+    var x = hParseRep_(r);
+    if (String(r[3]) === 'B') { if (x.done) st.bonus += H.BONUS_TICKETS; return; }
+    if (x.candle) st.candle++; if (x.tzedaka) st.tzedaka++; if (x.pesukim) st.pesukim++; if (x.chesed) st.bonus += H.BONUS_TICKETS;
   });
   st.total = st.candle + st.tzedaka + st.pesukim + st.bonus;
   cache.put('h_stats', JSON.stringify(st), 60);
@@ -1472,7 +1481,7 @@ function hSave_(body) {
       } else {
         var n = Number(night);
         if (!(n >= 1 && n <= open)) return; // ערב שעוד לא הגיע
-        row = [kid + ':' + n, kid, "'" + phone, n, !!r.candle, !!r.tzedaka, !!r.pesukim, '', '', now];
+        row = [kid + ':' + n, kid, "'" + phone, n, !!r.candle, !!r.tzedaka, !!r.pesukim, !!r.chesed, r.chesed ? safeCell_(clean_(r.with, 60)) : '', now];
       }
       if (idx[row[0]]) rsh.getRange(idx[row[0]], 1, 1, row.length).setValues([row]);
       else { appends.push(row); idx[row[0]] = -1; }
@@ -1486,7 +1495,10 @@ function hSave_(body) {
 function hPhoto_(body) {
   var phone = hAuth_(body);
   var kind = String(body.kind || '');
-  if (!/^(night[1-8]|bonus)$/.test(kind)) throw userError_('סוג תמונה לא תקין.');
+  if (!/^(night[1-8]|chesed[1-8]|bonus)$/.test(kind)) throw userError_('סוג תמונה לא תקין.');
+  var myKids = {};
+  rows_(HS.KIDS).forEach(function (r) { if (String(r[1]).replace(/^'/, '') === phone && r[3] !== 'הוסר') myKids[String(r[0])] = 1; });
+  var kidIds = (Array.isArray(body.kids) ? body.kids : []).map(String).filter(function (id) { return myKids[id]; });
   var m = String(body.data || '').match(/^data:image\/(jpeg|png);base64,(.+)$/);
   if (!m) throw userError_('קובץ התמונה לא תקין.');
   var bytes = Utilities.base64Decode(m[2]);
@@ -1500,7 +1512,7 @@ function hPhoto_(body) {
     var sh = sheet_(HS.PHOTOS);
     var thumb = String(body.thumb || '');
     if (!/^data:image\/jpeg;base64,/.test(thumb) || thumb.length > 45000) thumb = '';
-    sh.appendRow([new Date(), "'" + phone, kind, 'תמונה בעמודה F', name, '', thumb]);
+    sh.appendRow([new Date(), "'" + phone, kind, 'תמונה בעמודה F', name, '', thumb, kidIds.join(',')]);
     var row = sh.getLastRow();
     sh.setRowHeight(row, 160);
     var img = sh.insertImage(Utilities.newBlob(bytes, 'image/' + m[1], name), 6, row);
@@ -1515,16 +1527,15 @@ function hAdmin_() {
   var kidsBy = {}, reps = {};
   rows_(HS.REP).forEach(function (r) {
     var kid = String(r[1]), night = String(r[3]);
-    (reps[kid] = reps[kid] || {})[night] = night === 'B' ? { done: r[7] === true || r[7] === 'TRUE' }
-      : { candle: r[4] === true || r[4] === 'TRUE', tzedaka: r[5] === true || r[5] === 'TRUE', pesukim: r[6] === true || r[6] === 'TRUE' };
+    (reps[kid] = reps[kid] || {})[night] = hParseRep_(r);
   });
   rows_(HS.KIDS).forEach(function (r) {
     if (r[3] === 'הוסר') return;
     var k = { id: String(r[0]), name: String(r[2]).replace(/^'/, ''), status: String(r[3]) };
     k.reports = reps[k.id] || {}; k.tickets = hKidTickets_(k);
     k.nights = Object.keys(k.reports).filter(function (n) { return n !== 'B'; }).length;
-    k.bonus = !!(k.reports.B && k.reports.B.done);
-    k.grid = [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { var x = k.reports[n] || {}; return (x.candle ? 'c' : '') + (x.tzedaka ? 't' : '') + (x.pesukim ? 'p' : ''); });
+    k.grid = [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { var x = k.reports[n] || {}; return (x.candle ? 'c' : '') + (x.tzedaka ? 't' : '') + (x.pesukim ? 'p' : '') + (x.chesed ? 'h' : ''); });
+    k.bonus = k.grid.filter(function (g) { return g.indexOf('h') >= 0; }).length || (k.reports.B && k.reports.B.done ? 1 : 0);
     delete k.reports;
     (kidsBy[String(r[1]).replace(/^'/, '')] = kidsBy[String(r[1]).replace(/^'/, '')] || []).push(k);
   });
@@ -1541,11 +1552,13 @@ function hAdmin_() {
 
 /** דף הניהול: כל התמונות (מוקטנות) עם שם המשפחה. */
 function hPhotos_() {
-  var names = {};
+  var names = {}, kidName = {};
   rows_(HS.FAM).forEach(function (r) { names[String(r[0]).replace(/^'/, '')] = String(r[1]).replace(/^'/, ''); });
+  rows_(HS.KIDS).forEach(function (r) { kidName[String(r[0])] = String(r[2]).replace(/^'/, ''); });
   var list = rows_(HS.PHOTOS).map(function (r, i) {
     var phone = String(r[1]).replace(/^'/, '');
-    return { row: i + 2, at: r[0], phone: phone, parent: names[phone] || '', kind: String(r[2]), thumb: String(r[6] || '') };
+    return { row: i + 2, at: r[0], phone: phone, parent: names[phone] || '', kind: String(r[2]), thumb: String(r[6] || ''),
+      kids: String(r[7] || '').split(',').filter(Boolean).map(function (id) { return kidName[id] || ''; }).filter(Boolean) };
   }).reverse();
   return { ok: true, photos: list, sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl() + '#gid=' + sheet_(HS.PHOTOS).getSheetId() };
 }
