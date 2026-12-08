@@ -134,3 +134,46 @@ footer { text-align: center; padding: 20px 12px 40px; color: var(--navy); font-w
 .stats-foot { margin-top: 10px; font-size: 13px; font-weight: 500; color: var(--muted); line-height: 1.6; }
 .stats-foot b { color: var(--navy); }
 .stats-foot .si { display: inline-block; margin: 0 6px; white-space: nowrap; }
+
+/* מסכים רחבים: החנוכיה במרכז, הטקסט מתחתיה (לא מעליה) */
+@media (min-width: 521px) {
+  .hero { min-height: 0; background: #0f1f4d; }
+  .hero-bg { background-size: 760px auto; background-position: center top; }
+  .hero-bg::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0f1f4d 0, rgba(15,31,77,0) calc(50% - 300px), rgba(15,31,77,0) calc(50% + 300px), #0f1f4d 100%); }
+  .hero-in { padding-top: 455px; }
+  .hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 160px; background: linear-gradient(rgba(246,237,214,0), #f6edd6); pointer-events: none; }
+  .hero-in { z-index: 1; }
+}
+
+/* ===== חנוכיה לכל ילד ===== */
+.kid.mkid { background: radial-gradient(ellipse at 50% 30%, #1f3a85 0%, #0f1f4d 75%); color: #fff; padding: 12px 12px 14px; }
+.kid.mkid .kid-h b { color: #ffe08a; font-size: 20px; }
+.kid.mkid .kid-h span { color: #cfe0ff; }
+.kid.mkid.pending { background: var(--cream); color: inherit; }
+.menorah { display: block; width: 100%; max-width: 400px; margin: 0 auto; }
+.menorah .arm { fill: none; stroke: url(#gGold); stroke-width: 7; stroke-linecap: round; }
+.menorah .stem, .menorah .cup, .menorah .base { fill: url(#gGoldV); }
+.menorah .cnd { fill: #fdf6e7; }
+.menorah .cand { cursor: pointer; }
+.menorah .cand .hit { fill: transparent; }
+.menorah .cand.off .cnd { fill: #8b8fa3; }
+.menorah .cand.off { cursor: not-allowed; opacity: .55; }
+.menorah .ring { fill: rgba(255, 224, 138, .35); stroke: #ffe08a; stroke-width: 2; }
+.menorah .num { fill: #5a3a06; font: 900 10px Heebo, sans-serif; text-anchor: middle; }
+.menorah .cand.sel .num { fill: #b3151c; font-size: 11px; }
+.menorah .f1 { fill: url(#gFlame); }
+.menorah .f2 { fill: #fffbe6; }
+.menorah .glow { fill: url(#gGlow); }
+.menorah .fl { transform-box: fill-box; }
+.menorah .fl .f1, .menorah .fl .f2 { transform-origin: 0 -2px; animation: flick 1.6s ease-in-out infinite alternate; }
+.menorah .fl.lit .glow, .menorah .fl.full .glow, .menorah .fl.shamash .glow { opacity: .9; }
+.menorah .fl.full .glow { opacity: 1; transform: scale(1.35); transform-origin: 0 -12px; }
+.menorah .fl.dim { opacity: .62; filter: saturate(.7); }
+.menorah .fl.dim .glow { opacity: 0; }
+.menorah .fl.dim .f1, .menorah .fl.dim .f2 { animation: flickDim 2.6s ease-in-out infinite alternate; }
+@keyframes flickDim { 0% { transform: scale(.5, .55); } 100% { transform: scale(.58, .5) rotate(3deg); } }
+.menorah .cand:hover .cup { filter: brightness(1.2); }
+@keyframes flick { 0% { transform: scale(1, 1) rotate(-2deg); } 50% { transform: scale(.92, 1.06) rotate(1deg); } 100% { transform: scale(1.04, .95) rotate(2deg); } }
+.mk-night { text-align: center; font-weight: 900; color: #ffe08a; margin: 2px 0 8px; font-size: 17px; }
+.kid.mkid .tg button { background: rgba(255,255,255,.95); }
+.legend { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: 6px 0 4px; }

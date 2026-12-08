@@ -126,6 +126,44 @@
   }
   function rep(kid, n) { return (kid.reports && kid.reports[n]) || {}; }
 
+  /* ---------- חנוכיה לכל ילד: נר לכל ערב — דולק אם דווח, חלש אם לא ---------- */
+  var CANDLE_X = [0, 332, 292, 252, 212, 148, 108, 68, 28]; // נר ראשון מימין
+  var selNight = {}; // הערב שנבחר לכל ילד
+  function nightState(k, n) {
+    if (n > D.openNights) return 'off';
+    var r = rep(k, n), c = (r.candle ? 1 : 0) + (r.tzedaka ? 1 : 0) + (r.pesukim ? 1 : 0);
+    return c === 3 ? 'full' : c ? 'lit' : 'dim';
+  }
+  function flame(x, y, cls) {
+    return '<g class="fl ' + cls + '" transform="translate(' + x + ' ' + y + ')"><circle class="glow" r="17" cy="-12"/>' +
+      '<path class="f1" d="M0 -30 C 7 -20 9 -12 6 -5 C 4 0 -4 0 -6 -5 C -9 -12 -7 -20 0 -30Z"/><path class="f2" d="M0 -19 C 3 -14 4 -9 2.5 -5 C 1 -2 -1 -2 -2.5 -5 C -4 -9 -3 -14 0 -19Z"/></g>';
+  }
+  function menorahSvg(k) {
+    var sel = selNight[k.id], g = '';
+    // זרועות אלכסוניות (כמו בחנוכיה של הרבי) אל הגבעול
+    for (var n = 1; n <= 8; n++) {
+      var x = CANDLE_X[n], dx = Math.abs(x - 180);
+      g += '<path class="arm" d="M' + x + ' 104 L180 ' + (104 + dx * 0.62) + '"/>';
+    }
+    g += '<rect class="stem" x="173" y="72" width="14" height="150" rx="4"/><rect class="stem" x="164" y="96" width="32" height="8" rx="3"/>' +
+      '<rect class="stem" x="166" y="140" width="28" height="7" rx="3"/><rect class="stem" x="166" y="180" width="28" height="7" rx="3"/>' +
+      '<path class="base" d="M132 238 L228 238 L212 218 L148 218Z"/>';
+    // שמש
+    g += '<rect class="cup" x="166" y="62" width="28" height="12" rx="4"/><rect class="cnd" x="174" y="34" width="12" height="28" rx="2"/>' + flame(180, 34, 'shamash');
+    for (n = 1; n <= 8; n++) {
+      x = CANDLE_X[n];
+      var st = nightState(k, n);
+      g += '<g class="cand ' + st + (n === sel ? ' sel' : '') + '" data-mk="' + esc(k.id) + '" data-mn="' + n + '">' +
+        (n === sel ? '<ellipse class="ring" cx="' + x + '" cy="104" rx="20" ry="7"/>' : '') +
+        '<rect class="cup" x="' + (x - 13) + '" y="92" width="26" height="12" rx="4"/>' +
+        '<rect class="cnd" x="' + (x - 5) + '" y="64" width="10" height="28" rx="2"/>' +
+        (st === 'off' ? '' : flame(x, 64, st)) +
+        '<text class="num" x="' + x + '" y="102">' + n + '</text>' +
+        '<rect class="hit" x="' + (x - 19) + '" y="20" width="38" height="112"/></g>';
+    }
+    return '<svg class="menorah" viewBox="0 0 360 244" role="img" aria-label="חנוכיה של ' + esc(k.name) + '">' + g + '</svg>';
+  }
+
   function showDash(data) {
     D = data;
     if (D.drawAt) drawAt = new Date(D.drawAt).getTime();
@@ -149,11 +187,16 @@
     $('nh-title').textContent = NIGHT_NAMES[night] + ' • ' + nightDate(night);
 
     $('kids').innerHTML = D.kids.map(function (k) {
-      var r = rep(k, night), pend = k.status !== 'פעיל';
-      return '<div class="kid' + (pend ? ' pending' : '') + '"><div class="kid-h"><b>' + esc(k.name) + '</b><span>' + (pend ? 'ממתין לאישור מנהל' : '🎟 ' + k.tickets + ' כרטיסים') + '</span></div>' +
-        (pend ? '' : '<div class="tg">' + TASKS.map(function (t) {
-          return '<button type="button" data-kid="' + esc(k.id) + '" data-t="' + t.k + '" class="' + (r[t.k] ? 'on' : '') + '"' + (D.closed ? ' disabled' : '') + '><i>' + t.i + '</i>' + t.t + '</button>';
-        }).join('') + '</div>') + '</div>';
+      var pend = k.status !== 'פעיל';
+      if (!selNight[k.id] || selNight[k.id] > D.openNights) selNight[k.id] = night;
+      var sn = selNight[k.id], r = rep(k, sn);
+      var litN = 0; for (var n = 1; n <= 8; n++) if (/lit|full/.test(nightState(k, n))) litN++;
+      return '<div class="kid mkid' + (pend ? ' pending' : '') + '"><div class="kid-h"><b>' + esc(k.name) + '</b><span>' + (pend ? 'ממתין לאישור מנהל' : '🎟 ' + k.tickets + ' כרטיסים • 🕯️ ' + litN + ' נרות דולקים') + '</span></div>' +
+        (pend ? '' : menorahSvg(k) +
+          '<div class="mk-night">' + NIGHT_NAMES[sn] + ' • ' + nightDate(sn) + '</div>' +
+          '<div class="tg">' + TASKS.map(function (t) {
+            return '<button type="button" data-kid="' + esc(k.id) + '" data-sn="' + sn + '" data-t="' + t.k + '" class="' + (r[t.k] ? 'on' : '') + '"' + (D.closed ? ' disabled' : '') + '><i>' + t.i + '</i>' + t.t + '</button>';
+          }).join('') + '</div>') + '</div>';
     }).join('');
 
     $('bonus').innerHTML = active.map(function (k) {
@@ -196,14 +239,15 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b || !D) return;
-    if (b.dataset.n) { night = Number(b.dataset.n); render(); return; }
+    if (b.dataset.n) { night = Number(b.dataset.n); selNight = {}; render(); return; }
     if (b.dataset.t) {
       var kid = D.kids.filter(function (k) { return k.id === b.dataset.kid; })[0];
-      var r = Object.assign({ candle: false, tzedaka: false, pesukim: false }, rep(kid, night));
+      var sn = Number(b.dataset.sn) || night;
+      var r = Object.assign({ candle: false, tzedaka: false, pesukim: false }, rep(kid, sn));
       r[b.dataset.t] = !r[b.dataset.t];
-      kid.reports = kid.reports || {}; kid.reports[night] = r;
-      b.classList.toggle('on', r[b.dataset.t]);
-      queue({ kidId: kid.id, night: night, candle: r.candle, tzedaka: r.tzedaka, pesukim: r.pesukim });
+      kid.reports = kid.reports || {}; kid.reports[sn] = r;
+      queue({ kidId: kid.id, night: sn, candle: r.candle, tzedaka: r.tzedaka, pesukim: r.pesukim });
+      render();
       return;
     }
     if (b.dataset.bkid) {
@@ -221,6 +265,14 @@
       flush({ kids: [{ id: k3.id, remove: true }] }).then(function () { toast('הוסר'); });
     }
   });
+  $('kids').addEventListener('click', function (e) {
+    var c = e.target.closest && e.target.closest('.cand');
+    if (!c || !D) return;
+    var n = Number(c.getAttribute('data-mn'));
+    if (n > D.openNights) return toast('נר ' + n + ' עוד לא הגיע — אפשר לדווח עליו ביום ' + nightDate(n));
+    selNight[c.getAttribute('data-mk')] = n;
+    render();
+  });
   $('all-on').onclick = function () {
     if (!D || D.closed) return;
     D.kids.forEach(function (k) {
@@ -229,6 +281,7 @@
       k.reports = k.reports || {}; k.reports[night] = r;
       queue({ kidId: k.id, night: night, candle: true, tzedaka: true, pesukim: true });
     });
+    selNight = {};
     render();
   };
   document.addEventListener('change', function (e) {

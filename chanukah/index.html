@@ -123,6 +123,7 @@
     <h3>📅 בחרו ערב לדיווח</h3>
     <div class="nights" id="nights"></div>
     <div class="night-head"><b id="nh-title"></b><button type="button" class="btn light small" id="all-on">✔ סמן הכל לכולם</button></div>
+    <div class="legend"><span>👆 לוחצים על נר כדי לדווח על אותו ערב</span><span>🔥 נר דולק = דווח</span><span>🕯️ להבה חלשה = עוד לא דווח</span></div>
     <div class="kids" id="kids"></div>
     <div class="photo-row">
       <label class="btn light small file">📷 העלאת תמונה מההדלקה (רשות)<input type="file" accept="image/*" id="ph-night" hidden></label>
@@ -167,6 +168,12 @@
   <div class="stats-foot" id="stats-foot" hidden></div>
 </footer>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".45" stop-color="#e2ac3c"/><stop offset="1" stop-color="#9a6a14"/></linearGradient>
+  <linearGradient id="gGoldV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a87418"/><stop offset=".5" stop-color="#ffe7a0"/><stop offset="1" stop-color="#a87418"/></linearGradient>
+  <linearGradient id="gFlame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".55" stop-color="#ffb12e"/><stop offset="1" stop-color="#ff6a00"/></linearGradient>
+  <radialGradient id="gGlow"><stop offset="0" stop-color="#ffd76a" stop-opacity=".85"/><stop offset="1" stop-color="#ffb12e" stop-opacity="0"/></radialGradient>
+</defs></svg>
 <div class="toast" id="toast" hidden></div>
 <script src="../assets/config.js"></script>
 <script src="../assets/chanukah.js"></script>
