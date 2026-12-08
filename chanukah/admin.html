@@ -19,6 +19,39 @@
   .kidl span { display: inline-block; background: var(--cream); border-radius: 8px; padding: 2px 8px; margin: 2px; }
   .kidl span.p { background: #fde8e8; }
   .pend { background: #fff8e1; }
+  .tools select { width: auto; font-size: 15px; padding: 8px 10px; }
+  .fam { border: 1px solid #ecd9a6; border-radius: 14px; margin: 8px 0; background: #fff; overflow: hidden; }
+  .fam.pend { border-color: #f0b429; }
+  .fam-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; width: 100%; border: 0; background: none; font: inherit; text-align: right; padding: 10px 14px; cursor: pointer; }
+  .fam-row:hover { background: var(--cream); }
+  .fam-row .nm b { font-size: 17px; color: var(--navy); }
+  .fam-row .nm span { display: block; font-size: 13px; color: var(--muted); }
+  .fam-row .bd { font-size: 13px; white-space: nowrap; }
+  .fam-row .bd i { font-style: normal; background: var(--cream); border-radius: 8px; padding: 2px 7px; margin-inline-start: 4px; }
+  .fam-row .bd i.w { background: #fff3cd; color: #8a5a00; font-weight: 800; }
+  .fam-row .tk { min-width: 64px; text-align: center; background: var(--navy); color: var(--gold); border-radius: 12px; padding: 4px 8px; font-weight: 900; font-size: 20px; line-height: 1.1; }
+  .fam-row .tk small { display: block; font-size: 11px; color: #cfe0ff; font-weight: 500; }
+  .fam-row::after { content: '▾'; display: none; }
+  .fam-body { border-top: 1px dashed #ecd9a6; padding: 12px 14px; background: #fffdf6; }
+  .fam-body .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .fam-body .cons { font-size: 14px; margin-bottom: 10px; }
+  .kt { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .kt th, .kt td { padding: 6px 4px; border-bottom: 1px solid #f0e3c0; text-align: center; }
+  .kt td.n { text-align: right; font-weight: 800; }
+  .kt td.nt { font-size: 13px; font-weight: 800; }
+  .kt td.nt.z { color: #ccc; }
+  .kt td.nt.f { background: #e9f7ee; }
+  .kt td.nt.p { background: #fff8e1; }
+  .fph { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .fph img { width: 90px; height: 90px; object-fit: cover; border-radius: 10px; cursor: zoom-in; }
+  .phgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .phgrid figure { margin: 0; background: var(--cream); border-radius: 12px; overflow: hidden; border: 1px solid #ecd9a6; }
+  .phgrid img { display: block; width: 100%; height: 150px; object-fit: cover; background: #ddd; cursor: zoom-in; }
+  .phgrid figcaption { padding: 6px 8px; font-size: 13px; line-height: 1.35; }
+  .phgrid figcaption b { display: block; }
+  .phbig { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.85); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .phbig[hidden] { display: none; }
+  .phbig img { max-width: 100%; max-height: 100%; border-radius: 10px; }
   .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
   .tools input { max-width: 260px; font-size: 15px; padding: 8px 10px; }
   #login { max-width: 420px; margin: 40px auto; text-align: center; }
@@ -45,19 +78,26 @@
       <div id="pend"></div>
     </section>
     <section class="card">
+      <h2>👨‍👩‍👧 משפחות</h2>
       <div class="tools">
-        <input id="q" placeholder="חיפוש שם / טלפון">
+        <input id="q" placeholder="חיפוש שם הורה / ילד / טלפון">
+        <select id="sort"><option value="tickets">מיון: הכי הרבה כרטיסים</option><option value="updated">מיון: עדכון אחרון</option><option value="created">מיון: נרשמו לאחרונה</option><option value="name">מיון: שם</option></select>
+        <select id="filt"><option value="">כל המשפחות</option><option value="pending">ממתינים לאישור</option><option value="photos">עם תמונות</option><option value="none">עוד לא דיווחו</option></select>
         <button class="btn light small" id="csv">⬇ ייצוא לאקסל (CSV)</button>
         <button class="btn light small" id="reload">↻ רענון</button>
         <a class="btn light small" href="./">לאתר הדיווח</a>
       </div>
-      <div style="overflow:auto;max-height:70vh"><table>
-        <thead><tr><th>הורה</th><th>טלפון</th><th>ילדים (כרטיסים)</th><th>סה"כ</th><th>תמונת זוכה</th><th>עדכונים</th><th>תמונות</th><th>נרשם</th></tr></thead>
-        <tbody id="tb"></tbody>
-      </table></div>
+      <div class="small" id="fcount"></div>
+      <div id="fams"></div>
+    </section>
+    <section class="card" id="ph-box">
+      <h2>📷 תמונות מההדלקות</h2>
+      <p class="lead small" id="ph-meta">טוען…</p>
+      <div class="phgrid" id="phgrid"></div>
     </section>
   </div>
 </main>
+<div class="phbig" id="phbig" hidden><img alt=""></div>
 <div class="toast" id="toast" hidden></div>
 <script src="../assets/config.js"></script>
 <script src="../assets/draw-common.js"></script>
@@ -66,7 +106,23 @@
   var $ = HG.$, esc = HG.esc, data = null;
   function toast(m, e) { var t = $('toast'); t.textContent = m; t.className = 'toast' + (e ? ' err' : ''); t.hidden = false; setTimeout(function () { t.hidden = true; }, 3000); }
   function d(v) { if (!v) return ''; var x = new Date(v); return x.getDate() + '.' + (x.getMonth() + 1) + ' ' + ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); }
+  function loadPhotos() {
+    HG.api('hPhotos').then(function (r) {
+      photosBy = {};
+      r.photos.forEach(function (p) { (photosBy[p.phone] = photosBy[p.phone] || []).push(p); });
+      if (data) renderFams();
+      var kinds = function (k) { return k === 'bonus' ? 'הדלקת חסד' : 'נר ' + k.replace('night', ''); };
+      $('ph-meta').innerHTML = r.photos.length ? r.photos.length + ' תמונות • התמונות בגודל מלא נמצאות גם <a href="' + esc(r.sheetUrl) + '" target="_blank" rel="noopener">בגיליון, בלשונית "חנוכה תמונות"</a>' : 'עוד לא הועלו תמונות.';
+      $('phgrid').innerHTML = r.photos.map(function (p) {
+        return '<figure>' + (p.thumb ? '<img src="' + p.thumb + '" alt="">' : '<div style="height:150px;display:grid;place-items:center" class="small">תמונה בגיליון</div>') +
+          '<figcaption><b>' + esc(p.parent || p.phone) + '</b>' + esc(kinds(p.kind)) + ' • ' + d(p.at) + '</figcaption></figure>';
+      }).join('');
+    }).catch(function (e) { $('ph-meta').textContent = /פעולה לא מוכרת/.test(e.message) ? 'הצגת התמונות תעבוד אחרי עדכון השרת.' : e.message; });
+  }
+  $('phgrid').addEventListener('click', function (e) { if (e.target.tagName === 'IMG') { $('phbig').querySelector('img').src = e.target.src; $('phbig').hidden = false; } });
+  $('phbig').onclick = function () { this.hidden = true; };
   function load() {
+    loadPhotos();
     HG.api('hAdmin').then(function (r) { data = r; render(); $('dash').hidden = false; })
       .catch(function (e) { toast(/פעולה לא מוכרת/.test(e.message) ? 'השרת של הגרלת חנוכה עדיין לא עלה — נסו שוב בעוד כמה שעות.' : e.message, true); });
   }
@@ -82,17 +138,62 @@
       return '<div class="kid" style="margin:6px 0"><b>' + esc(x.parentName) + '</b> • ' + esc(x.phone) + ' • ' + x.kids.length + ' ילדים (' + x.pending + ' ממתינים) ' +
         '<button class="btn small" data-ok="' + esc(x.phone) + '">✓ אישור</button> <button class="btn light small" data-no="' + esc(x.phone) + '">✕ דחייה</button></div>';
     }).join('');
-    var q = $('q').value.trim();
-    $('tb').innerHTML = f.filter(function (x) { return !q || (x.parentName + ' ' + x.phone + ' ' + x.kids.map(function (k) { return k.name; }).join(' ')).indexOf(q) >= 0; })
-      .sort(function (a, b) { return b.total - a.total; })
-      .map(function (x) {
-        return '<tr class="' + (x.pending ? 'pend' : '') + '"><td><b>' + esc(x.parentName) + '</b></td><td>' + esc(x.phone) + '</td><td class="kidl">' +
-          x.kids.map(function (k) { return '<span class="' + (k.status !== 'פעיל' ? 'p' : '') + '">' + esc(k.name) + ' (' + k.tickets + (k.bonus ? ' 🎁' : '') + ')</span>'; }).join('') +
-          '</td><td><b>' + x.total + '</b></td><td>' + (x.photoOk ? '✓' : '') + '</td><td>' + (x.updatesOk ? '✓' : '') + '</td><td>' +
-          (x.photos.length ? x.photos.length + ' (בלשונית "חנוכה תמונות" בגיליון)' : '') +
-          '</td><td>' + d(x.created) + '</td></tr>';
-      }).join('');
+    renderFams();
   }
+  var openF = {}, photosBy = {};
+  function nightCell(g) {
+    var c = (g || '').length;
+    return '<td class="nt ' + (c === 3 ? 'f' : c ? 'p' : 'z') + '" title="' + (g.indexOf('c') >= 0 ? 'הדלקה ' : '') + (g.indexOf('t') >= 0 ? 'צדקה ' : '') + (g.indexOf('p') >= 0 ? '12 פסוקים' : '') + '">' +
+      (c ? c : '—') + '</td>';
+  }
+  function renderFams() {
+    var q = $('q').value.trim(), srt = $('sort').value, flt = $('filt').value;
+    var list = data.families.filter(function (x) {
+      if (q && (x.parentName + ' ' + x.phone + ' ' + x.kids.map(function (k) { return k.name; }).join(' ')).indexOf(q) < 0) return false;
+      if (flt === 'pending') return x.pending > 0;
+      if (flt === 'photos') return x.photos.length > 0;
+      if (flt === 'none') return x.total === 0;
+      return true;
+    });
+    var t = function (v) { return v ? new Date(v).getTime() : 0; };
+    list.sort(function (a, b) {
+      if (srt === 'name') return a.parentName.localeCompare(b.parentName, 'he');
+      if (srt === 'updated') return t(b.updated) - t(a.updated);
+      if (srt === 'created') return t(b.created) - t(a.created);
+      return b.total - a.total;
+    });
+    $('fcount').textContent = 'מוצגות ' + list.length + ' משפחות מתוך ' + data.families.length + ' • לחצו על משפחה כדי לפתוח';
+    $('fams').innerHTML = list.map(function (x) {
+      var active = x.kids.filter(function (k) { return k.status === 'פעיל'; }).length;
+      var open = !!openF[x.phone];
+      var body = '';
+      if (open) {
+        var wa = '972' + x.phone.replace(/^0/, '');
+        var ph = photosBy[x.phone] || [];
+        body = '<div class="fam-body">' +
+          '<div class="acts"><a class="btn light small" href="tel:' + esc(x.phone) + '">📞 ' + esc(x.phone) + '</a><a class="btn light small" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">💬 וואטסאפ</a>' +
+          (x.pending ? '<button class="btn small" data-ok="' + esc(x.phone) + '">✓ אישור ' + x.pending + ' ילדים ממתינים</button><button class="btn light small" data-no="' + esc(x.phone) + '">✕ דחייה</button>' : '') + '</div>' +
+          '<div class="cons">נרשם: ' + d(x.created) + ' • עדכון אחרון: ' + d(x.updated) + ' • תמונת זוכה באתר: ' + (x.photoOk ? '✓ מאשר' : '✗ לא') + ' • עדכונים: ' + (x.updatesOk ? '✓ מסכים' : '✗ לא') + '</div>' +
+          '<div class="small">בכל לילה: כמה משימות דווחו מתוך 3 (הדלקה, צדקה, 12 פסוקים)</div><div style="overflow:auto"><table class="kt"><thead><tr><th style="text-align:right">ילד/ה</th>' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return '<th>' + n + '</th>'; }).join('') + '<th>חסד</th><th>🎟</th></tr></thead><tbody>' +
+          x.kids.map(function (k) {
+            return '<tr><td class="n">' + esc(k.name) + (k.status !== 'פעיל' ? ' <span class="small">(ממתין)</span>' : '') + '</td>' +
+              (k.grid || ['', '', '', '', '', '', '', '']).map(nightCell).join('') + '<td>' + (k.bonus ? '🎁' : '') + '</td><td><b>' + k.tickets + '</b></td></tr>';
+          }).join('') + '</tbody></table></div>' +
+          (ph.length ? '<div class="fph">' + ph.map(function (p) { return p.thumb ? '<img src="' + p.thumb + '" title="' + esc(p.kind) + '">' : ''; }).join('') + '</div>' : '') +
+          '</div>';
+      }
+      return '<div class="fam' + (x.pending ? ' pend' : '') + '"><button type="button" class="fam-row" data-fam="' + esc(x.phone) + '">' +
+        '<div class="nm"><b>' + (open ? '▾ ' : '▸ ') + esc(x.parentName) + '</b><span>' + esc(x.phone) + ' • ' + x.kids.map(function (k) { return esc(k.name); }).join(', ') + '</span></div>' +
+        '<div class="bd">' + (x.pending ? '<i class="w">⏳ ' + x.pending + ' ממתינים</i>' : '') + (x.photos.length ? '<i>📷 ' + x.photos.length + '</i>' : '') + '<i>👧 ' + active + '</i></div>' +
+        '<div class="tk">' + x.total + '<small>כרטיסים</small></div></button>' + body + '</div>';
+    }).join('') || '<p class="small">לא נמצאו משפחות.</p>';
+  }
+  $('fams').addEventListener('click', function (e) {
+    var r = e.target.closest('.fam-row');
+    if (r) { openF[r.dataset.fam] = !openF[r.dataset.fam]; renderFams(); return; }
+    if (e.target.tagName === 'IMG') { $('phbig').querySelector('img').src = e.target.src; $('phbig').hidden = false; }
+  });
+  $('sort').onchange = $('filt').onchange = function () { if (data) renderFams(); };
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.ok || b.dataset.no) {
@@ -100,7 +201,7 @@
       HG.api('hApprove', { phone: b.dataset.ok || b.dataset.no, reject: !!b.dataset.no }).then(function (r) { data = r; render(); toast('עודכן'); }).catch(function (er) { toast(er.message, true); b.disabled = false; });
     }
   });
-  $('q').oninput = function () { if (data) render(); };
+  $('q').oninput = function () { if (data) renderFams(); };
   $('reload').onclick = load;
   $('csv').onclick = function () {
     if (!data) return;

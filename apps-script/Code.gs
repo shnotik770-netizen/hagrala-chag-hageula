@@ -86,6 +86,7 @@ function doPost(e) {
       case 'hPhoto': return json_(hPhoto_(body));
       case 'hAdmin': requireAdmin_(body); return json_(hAdmin_());
       case 'hApprove': requireAdmin_(body); return json_(hApprove_(body));
+      case 'hPhotos': requireAdmin_(body); return json_(hPhotos_());
       case 'ticketEdit': return json_(ticketEdit_(body));
       case 'adminData': requireAdmin_(body); return json_(adminData_());
       case 'adminAddCoupon': requireAdmin_(body); return json_(adminAddCoupon_(body));
@@ -1269,7 +1270,7 @@ var HS = { FAM: 'חנוכה משפחות', KIDS: 'חנוכה ילדים', REP: '
 HEADERS[HS.FAM] = ['טלפון', 'שם ההורה', 'נרשם', 'עודכן', 'מקסימום ילדים', 'בקשה למנהל', 'מאשר תמונת זוכה באתר', 'תושב/ת עפולה', 'מסכים/ה לקבל עדכונים'];
 HEADERS[HS.KIDS] = ['מזהה', 'טלפון', 'שם הילד/ה', 'סטטוס', 'נוסף'];
 HEADERS[HS.REP] = ['מפתח', 'מזהה ילד', 'טלפון', 'ערב', 'הדלקה', 'צדקה', '12 פסוקים', 'בונוס: הדלקת חסד', 'עם מי', 'עודכן'];
-HEADERS[HS.PHOTOS] = ['זמן', 'טלפון', 'סוג', 'מיקום', 'שם הקובץ', 'תמונה'];
+HEADERS[HS.PHOTOS] = ['זמן', 'טלפון', 'סוג', 'מיקום', 'שם הקובץ', 'תמונה', 'תמונה מוקטנת (לדף הניהול)'];
 
 function hFirstNight_() { return prop_('HANUKKAH_FIRST_NIGHT') || H.FIRST_NIGHT; }
 function hTodayStr_() { return Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd'); }
@@ -1497,7 +1498,9 @@ function hPhoto_(body) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sh = sheet_(HS.PHOTOS);
-    sh.appendRow([new Date(), "'" + phone, kind, 'תמונה בעמודה F', name]);
+    var thumb = String(body.thumb || '');
+    if (!/^data:image\/jpeg;base64,/.test(thumb) || thumb.length > 45000) thumb = '';
+    sh.appendRow([new Date(), "'" + phone, kind, 'תמונה בעמודה F', name, '', thumb]);
     var row = sh.getLastRow();
     sh.setRowHeight(row, 160);
     var img = sh.insertImage(Utilities.newBlob(bytes, 'image/' + m[1], name), 6, row);
@@ -1521,6 +1524,7 @@ function hAdmin_() {
     k.reports = reps[k.id] || {}; k.tickets = hKidTickets_(k);
     k.nights = Object.keys(k.reports).filter(function (n) { return n !== 'B'; }).length;
     k.bonus = !!(k.reports.B && k.reports.B.done);
+    k.grid = [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { var x = k.reports[n] || {}; return (x.candle ? 'c' : '') + (x.tzedaka ? 't' : '') + (x.pesukim ? 'p' : ''); });
     delete k.reports;
     (kidsBy[String(r[1]).replace(/^'/, '')] = kidsBy[String(r[1]).replace(/^'/, '')] || []).push(k);
   });
@@ -1533,6 +1537,17 @@ function hAdmin_() {
       pending: kids.filter(function (k) { return k.status !== 'פעיל'; }).length };
   });
   return { ok: true, families: fams, openNights: hOpenNights_(), closed: hClosed_(), firstNight: hFirstNight_(), drawAt: hDrawAt_() };
+}
+
+/** דף הניהול: כל התמונות (מוקטנות) עם שם המשפחה. */
+function hPhotos_() {
+  var names = {};
+  rows_(HS.FAM).forEach(function (r) { names[String(r[0]).replace(/^'/, '')] = String(r[1]).replace(/^'/, ''); });
+  var list = rows_(HS.PHOTOS).map(function (r, i) {
+    var phone = String(r[1]).replace(/^'/, '');
+    return { row: i + 2, at: r[0], phone: phone, parent: names[phone] || '', kind: String(r[2]), thumb: String(r[6] || '') };
+  }).reverse();
+  return { ok: true, photos: list, sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl() + '#gid=' + sheet_(HS.PHOTOS).getSheetId() };
 }
 
 /** אישור מנהל לילדים מעבר ל-8: מעלה את המקסימום ומפעיל את הממתינים. */

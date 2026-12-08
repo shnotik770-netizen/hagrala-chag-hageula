@@ -355,7 +355,10 @@
       var c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      api('hPhoto', { kind: kind, data: c.toDataURL('image/jpeg', 0.82) })
+      var tc = document.createElement('canvas'), ts = Math.min(1, 320 / Math.max(c.width, c.height));
+      tc.width = Math.round(c.width * ts); tc.height = Math.round(c.height * ts);
+      tc.getContext('2d').drawImage(c, 0, 0, tc.width, tc.height);
+      api('hPhoto', { kind: kind, data: c.toDataURL('image/jpeg', 0.82), thumb: tc.toDataURL('image/jpeg', 0.7) })
         .then(function (r) { D = r.data; render(); toast('📷 התמונה הועלתה, תודה!'); })
         .catch(function (er) { st.textContent = ''; toast(er.message, true); });
     };
