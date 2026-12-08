@@ -168,7 +168,8 @@
       return '<div class="mk"><input data-mid="' + esc(k.id) + '" value="' + esc(k.name) + '" maxlength="40">' + (k.status !== 'פעיל' ? '<em>ממתין לאישור</em>' : '') +
         '<button type="button" class="btn light small" data-mdel="' + esc(k.id) + '" title="הסרה">🗑</button></div>';
     }).join('');
-    $('m-limit').textContent = 'אפשר לרשום עד ' + D.maxKids + ' ילדים. ילדים נוספים יחכו לאישור מנהל.' + (D.request ? ' (' + D.request + ')' : '');
+    var pendN = D.kids.filter(function (k) { return k.status !== 'פעיל'; }).length;
+    $('m-limit').textContent = pendN ? pendN + ' ילדים ממתינים לאישור מנהל.' : '';
   }
 
   function queue(entry) {
