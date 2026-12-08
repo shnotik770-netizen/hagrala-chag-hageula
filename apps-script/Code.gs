@@ -1266,7 +1266,7 @@ var H = {
   BONUS_KINDS: ['שכנים', 'ניצולי שואה', 'אנשים מבוגרים', 'מאושפזים במרכז הרפואי', 'אחר']
 };
 var HS = { FAM: 'חנוכה משפחות', KIDS: 'חנוכה ילדים', REP: 'חנוכה דיווחים', PHOTOS: 'חנוכה תמונות' };
-HEADERS[HS.FAM] = ['טלפון', 'שם ההורה', 'נרשם', 'עודכן', 'מקסימום ילדים', 'בקשה למנהל', 'מאשר תמונת זוכה באתר'];
+HEADERS[HS.FAM] = ['טלפון', 'שם ההורה', 'נרשם', 'עודכן', 'מקסימום ילדים', 'בקשה למנהל', 'מאשר תמונת זוכה באתר', 'תושב/ת עפולה', 'מסכים/ה לקבל עדכונים'];
 HEADERS[HS.KIDS] = ['מזהה', 'טלפון', 'שם הילד/ה', 'סטטוס', 'נוסף'];
 HEADERS[HS.REP] = ['מפתח', 'מזהה ילד', 'טלפון', 'ערב', 'הדלקה', 'צדקה', '12 פסוקים', 'בונוס: הדלקת חסד', 'עם מי', 'עודכן'];
 HEADERS[HS.PHOTOS] = ['זמן', 'טלפון', 'סוג', 'מיקום', 'שם הקובץ', 'תמונה'];
@@ -1350,11 +1350,12 @@ function hRegister_(body) {
   if (!kids.length) throw userError_('נא להזין לפחות שם של ילד/ה אחד/ת.');
   if (kids.length > 30) throw userError_('אפשר לרשום עד 30 ילדים.');
   if (!body.consent) throw userError_('יש לאשר את תנאי ההשתתפות.');
+  if (!body.resident) throw userError_('ההגרלה מיועדת לתושבי עפולה — יש לאשר שאתם תושבי עפולה.');
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     if (hFamRow_(phone)) throw userError_('הטלפון הזה כבר רשום. להתחברות נשלח אליו קוד ב-SMS.');
     var now = new Date();
-    sheet_(HS.FAM).appendRow(["'" + phone, safeCell_(parent), now, now, H.MAX_KIDS, kids.length > H.MAX_KIDS ? 'ביקש ' + kids.length + ' ילדים' : '', !!body.photoOk]);
+    sheet_(HS.FAM).appendRow(["'" + phone, safeCell_(parent), now, now, H.MAX_KIDS, kids.length > H.MAX_KIDS ? 'ביקש ' + kids.length + ' ילדים' : '', !!body.photoOk, true, !!body.updatesOk]);
     var ksh = sheet_(HS.KIDS);
     kids.forEach(function (n, i) { ksh.appendRow([uuid_().slice(0, 12), "'" + phone, safeCell_(n), i < H.MAX_KIDS ? 'פעיל' : 'ממתין לאישור', now]); });
     log_('hanukkah_register', phone + ' ' + parent + ' (' + kids.length + ')');
@@ -1399,7 +1400,25 @@ function hKidTickets_(k) {
   return t;
 }
 
-function hInfo_() { return { ok: true, drawAt: hDrawAt_(), openNights: hOpenNights_(), closed: hClosed_(), firstNight: hFirstNight_() }; }
+function hInfo_() { return { ok: true, drawAt: hDrawAt_(), openNights: hOpenNights_(), closed: hClosed_(), firstNight: hFirstNight_(), stats: hStats_() }; }
+
+/** סיכום ציבורי: כמה כרטיסים נצברו מכל סוג דיווח (מתעדכן כל דקה). */
+function hStats_() {
+  var cache = CacheService.getScriptCache(), c = cache.get('h_stats');
+  if (c) return JSON.parse(c);
+  var active = {};
+  rows_(HS.KIDS).forEach(function (r) { if (r[3] === 'פעיל') active[String(r[0])] = 1; });
+  var st = { candle: 0, tzedaka: 0, pesukim: 0, bonus: 0, kids: Object.keys(active).length };
+  rows_(HS.REP).forEach(function (r) {
+    if (!active[String(r[1])]) return;
+    var t = function (v) { return v === true || v === 'TRUE'; };
+    if (String(r[3]) === 'B') { if (t(r[7])) st.bonus += H.BONUS_TICKETS; return; }
+    if (t(r[4])) st.candle++; if (t(r[5])) st.tzedaka++; if (t(r[6])) st.pesukim++;
+  });
+  st.total = st.candle + st.tzedaka + st.pesukim + st.bonus;
+  cache.put('h_stats', JSON.stringify(st), 60);
+  return st;
+}
 function hMe_(body) { return { ok: true, data: hData_(hAuth_(body)) }; }
 
 /* ---- שמירת דיווחים / ילדים ---- */
@@ -1510,7 +1529,7 @@ function hAdmin_() {
   var fams = rows_(HS.FAM).map(function (r) {
     var phone = String(r[0]).replace(/^'/, ''), kids = kidsBy[phone] || [];
     return { phone: phone, parentName: String(r[1]).replace(/^'/, ''), created: r[2], updated: r[3], maxKids: Number(r[4]) || H.MAX_KIDS,
-      request: String(r[5] || ''), photoOk: r[6] === true || r[6] === 'TRUE', kids: kids, photos: photos[phone] || [], total: kids.reduce(function (s, k) { return s + k.tickets; }, 0),
+      request: String(r[5] || ''), photoOk: r[6] === true || r[6] === 'TRUE', updatesOk: r[8] === true || r[8] === 'TRUE', kids: kids, photos: photos[phone] || [], total: kids.reduce(function (s, k) { return s + k.tickets; }, 0),
       pending: kids.filter(function (k) { return k.status !== 'פעיל'; }).length };
   });
   return { ok: true, families: fams, openNights: hOpenNights_(), closed: hClosed_(), firstNight: hFirstNight_(), drawAt: hDrawAt_() };

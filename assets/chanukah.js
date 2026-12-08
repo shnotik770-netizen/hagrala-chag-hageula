@@ -110,7 +110,8 @@
     var kids = [].map.call($('reg-kids').querySelectorAll('input'), function (i) { return i.value.trim(); }).filter(Boolean);
     if (!kids.length) return authErr('נא להזין לפחות שם של ילד/ה אחד/ת.');
     var b = this.querySelector('button[type=submit]'); b.disabled = true;
-    api('hRegister', { phone: curPhone, parentName: $('reg-parent').value, kids: kids, consent: $('reg-consent').checked, photoOk: $('reg-photo').checked })
+    api('hRegister', { phone: curPhone, parentName: $('reg-parent').value, kids: kids, consent: $('reg-consent').checked, resident: $('reg-resident').checked,
+      updatesOk: $('reg-updates').checked, photoOk: $('reg-photo').checked })
       .then(function (r) { setTok(r.htoken); showDash(r.data); toast('נרשמתם בהצלחה! עכשיו מדווחים 🕯️'); })
       .catch(function (er) { authErr(er.message); }).finally(function () { b.disabled = false; });
   });
@@ -278,7 +279,15 @@
 
   /* ---------- התחלה ---------- */
   tickCd(); setInterval(tickCd, 1000);
-  api('hInfo').then(function (r) { if (r.drawAt) { drawAt = new Date(r.drawAt).getTime(); tickCd(); } })
+  function showStats(st) {
+    if (!st || !st.total) return;
+    var f = function (n) { return Number(n).toLocaleString('he-IL'); };
+    var it = function (i, t, n) { return '<span class="si">' + i + ' ' + t + ': <b>' + f(n) + '</b></span>'; };
+    $('stats-foot').innerHTML = '<div>🎟 עד עכשיו נצברו <b>' + f(st.total) + '</b> כרטיסי הגרלה</div>' +
+      it('🕯️', 'הדלקה', st.candle) + it('🪙', 'צדקה', st.tzedaka) + it('📜', '12 פסוקים', st.pesukim) + it('🎁', 'הדלקת חסד', st.bonus);
+    $('stats-foot').hidden = false;
+  }
+  api('hInfo').then(function (r) { if (r.drawAt) { drawAt = new Date(r.drawAt).getTime(); tickCd(); } showStats(r.stats); })
     .catch(function (er) { if (er.message === SETUP_MSG) { $('setup-note').hidden = false; } });
   if (tok()) {
     api('hMe').then(function (r) { showDash(r.data); }).catch(function () { showAuth(); });

@@ -52,7 +52,7 @@
         <a class="btn light small" href="./">לאתר הדיווח</a>
       </div>
       <div style="overflow:auto;max-height:70vh"><table>
-        <thead><tr><th>הורה</th><th>טלפון</th><th>ילדים (כרטיסים)</th><th>סה"כ</th><th>תמונת זוכה</th><th>תמונות</th><th>נרשם</th></tr></thead>
+        <thead><tr><th>הורה</th><th>טלפון</th><th>ילדים (כרטיסים)</th><th>סה"כ</th><th>תמונת זוכה</th><th>עדכונים</th><th>תמונות</th><th>נרשם</th></tr></thead>
         <tbody id="tb"></tbody>
       </table></div>
     </section>
@@ -88,7 +88,7 @@
       .map(function (x) {
         return '<tr class="' + (x.pending ? 'pend' : '') + '"><td><b>' + esc(x.parentName) + '</b></td><td>' + esc(x.phone) + '</td><td class="kidl">' +
           x.kids.map(function (k) { return '<span class="' + (k.status !== 'פעיל' ? 'p' : '') + '">' + esc(k.name) + ' (' + k.tickets + (k.bonus ? ' 🎁' : '') + ')</span>'; }).join('') +
-          '</td><td><b>' + x.total + '</b></td><td>' + (x.photoOk ? '✓' : '') + '</td><td>' +
+          '</td><td><b>' + x.total + '</b></td><td>' + (x.photoOk ? '✓' : '') + '</td><td>' + (x.updatesOk ? '✓' : '') + '</td><td>' +
           (x.photos.length ? x.photos.length + ' (בלשונית "חנוכה תמונות" בגיליון)' : '') +
           '</td><td>' + d(x.created) + '</td></tr>';
       }).join('');
@@ -104,8 +104,8 @@
   $('reload').onclick = load;
   $('csv').onclick = function () {
     if (!data) return;
-    var rows = [['שם ההורה', 'טלפון', 'שם הילד/ה', 'סטטוס', 'כרטיסים', 'ערבים שדווחו', 'הדלקת חסד', 'מאשר תמונת זוכה']];
-    data.families.forEach(function (x) { x.kids.forEach(function (k) { rows.push([x.parentName, x.phone, k.name, k.status, k.tickets, k.nights, k.bonus ? 'כן' : '', x.photoOk ? 'כן' : '']); }); });
+    var rows = [['שם ההורה', 'טלפון', 'שם הילד/ה', 'סטטוס', 'כרטיסים', 'ערבים שדווחו', 'הדלקת חסד', 'מאשר תמונת זוכה', 'מסכים לקבל עדכונים']];
+    data.families.forEach(function (x) { x.kids.forEach(function (k) { rows.push([x.parentName, x.phone, k.name, k.status, k.tickets, k.nights, k.bonus ? 'כן' : '', x.photoOk ? 'כן' : '', x.updatesOk ? 'כן' : '']); }); });
     var csv = '﻿' + rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'chanukah-participants.csv'; a.click();
   };
