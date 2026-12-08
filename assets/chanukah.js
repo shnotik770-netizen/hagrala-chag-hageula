@@ -179,7 +179,7 @@
     if (D.drawAt) drawAt = new Date(D.drawAt).getTime();
     var first = $('dash').hidden;
     $('auth').hidden = true; $('dash').hidden = false;
-    night = Math.max(1, Math.min(D.openNights || 1, night === 1 ? (D.openNights || 1) : night));
+    night = Math.max(1, D.openNights || 1); // ברירת מחדל: הלילה האחרון שנפתח
     render();
     if (first) setTimeout(function () {
       var y = $('dash').getBoundingClientRect().top + window.scrollY - $('cd-bar').offsetHeight - 8;
@@ -195,11 +195,6 @@
     $('m-photo').checked = !!D.photoOk;
     var active = D.kids.filter(function (k) { return k.status === 'פעיל'; });
 
-    $('nights').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
-      var done = active.length && active.some(function (k) { var r = rep(k, n); return r.candle || r.tzedaka || r.pesukim; });
-      return '<button type="button" data-n="' + n + '" class="' + (n === night ? 'on ' : '') + (done ? 'done' : '') + '"' + (n > D.openNights ? ' disabled' : '') + '><b>' + n + '</b><span>' + nightDate(n) + '</span></button>';
-    }).join('');
-    $('nh-title').textContent = NIGHT_NAMES[night] + ' • ' + nightDate(night);
 
     // רשת חנוכיות — חנוכיה לכל ילד (עד 3 בשורה); לחיצה פותחת את הדיווח של אותו ילד
     $('kids').innerHTML = D.kids.map(function (k) {
@@ -273,7 +268,18 @@
     dirty = {}; saving = true;
     $('save-st').textContent = 'שומר…';
     return api('hSave', Object.assign({ reports: reports }, extra || {}))
-      .then(function (r) { D = r.data; render(); $('save-st').textContent = '✓ נשמר • ' + D.total + ' כרטיסים למשפחה'; })
+      .then(function (r) {
+        D = r.data;
+        // שינויים שנעשו בזמן שהשמירה רצה — לא לדרוס אותם בתשובה הישנה
+        Object.keys(dirty).forEach(function (key) {
+          var e = dirty[key], k = D.kids.filter(function (x) { return x.id === e.kidId; })[0];
+          if (!k) return;
+          k.reports = k.reports || {};
+          k.reports[e.night] = { candle: e.candle, tzedaka: e.tzedaka, pesukim: e.pesukim, chesed: e.chesed, with: e.with };
+        });
+        render();
+        $('save-st').textContent = Object.keys(dirty).length ? 'שומר…' : '✓ נשמר • ' + D.total + ' כרטיסים למשפחה';
+      })
       .catch(function (er) { toast(er.message, true); $('save-st').textContent = ''; return api('hMe').then(function (r) { D = r.data; render(); }); })
       .finally(function () { saving = false; });
   }
@@ -281,7 +287,6 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b || !D) return;
-    if (b.dataset.n) { night = Number(b.dataset.n); selNight = {}; render(); return; }
     if (b.dataset.open) { openKid = b.dataset.open; selNight[openKid] = night; phOpen = false; renderModal(); return; }
     if (b.dataset.close) { openKid = null; renderModal(); return; }
     if (b.dataset.allk) {
@@ -323,16 +328,6 @@
     selNight[c.getAttribute('data-mk')] = n;
     render();
   });
-  $('all-on').onclick = function () {
-    if (!D || D.closed) return;
-    D.kids.forEach(function (k) {
-      if (k.status !== 'פעיל') return;
-      var r = nightEntry(k, night); r.candle = r.tzedaka = r.pesukim = true;
-      queueNight(k, night);
-    });
-    selNight = {};
-    render();
-  };
   document.addEventListener('change', function (e) {
     var s = e.target;
     if (s.dataset && s.dataset.wkid) {

@@ -180,12 +180,13 @@ footer { text-align: center; padding: 20px 12px 40px; color: var(--navy); font-w
 .legend { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: 6px 0 4px; }
 
 /* ===== רשת חנוכיות + חלון דיווח ===== */
-#kids { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#kids { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
 .ktile { border: 0; cursor: pointer; font: inherit; color: #fff; border-radius: 16px; padding: 8px 4px 8px; text-align: center;
   background: radial-gradient(ellipse at 50% 30%, #1f3a85 0%, #0f1f4d 78%); box-shadow: 0 0 0 2px #e2ac3c, 0 8px 18px -10px rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .15s; }
 .ktile:active { transform: scale(.97); }
 .ktile .kt-name { color: #ffe08a; font-size: 16px; font-weight: 900; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ktile .kt-sum { font-size: 12px; color: #cfe0ff; font-weight: 700; }
+.ktile .kt-sum { font-size: 12px; color: #cfe0ff; font-weight: 700; margin-top: auto; }
+.ktile .menorah.mini { width: 100%; }
 .ktile .kt-pend { font-size: 12px; color: #6b4b12; padding: 20px 0; }
 .ktile.pending { background: var(--cream); box-shadow: 0 0 0 2px #e8cf8f; cursor: default; }
 .ktile.pending .kt-name { color: var(--navy); }
