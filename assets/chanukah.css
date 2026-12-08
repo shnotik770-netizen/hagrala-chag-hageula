@@ -124,3 +124,5 @@ footer { text-align: center; padding: 20px 12px 40px; color: var(--navy); font-w
   .pz img { height: 90px; } .pz figcaption { font-size: 14px; }
   .nights { grid-template-columns: repeat(4, 1fr); }
 }
+
+.setup-note { margin-bottom: 14px; background: #fff3cd; border: 2px solid #f2c14e; border-radius: 14px; padding: 12px; text-align: center; font-weight: 800; color: #6b4b12; }

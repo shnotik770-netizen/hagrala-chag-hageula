@@ -3,6 +3,7 @@
   'use strict';
   var CFG = window.HAGRALA_CONFIG || {};
   var KEY = 'hanukkah_token';
+  var SETUP_MSG = '🛠️ האתר עדיין בהקמה — ההרשמה והדיווח יעבדו בשעות הקרובות. נסו שוב מאוחר יותר!';
   var DRAW_AT_DEFAULT = '2026-12-14T20:00:00+02:00';
   var FIRST_NIGHT_DEFAULT = '2026-12-04';
   var TASKS = [
@@ -42,6 +43,7 @@
       .then(function (res) {
         if (!res || res.ok === false) {
           var msg = (res && res.error) || 'שגיאה';
+          if (/פעולה לא מוכרת/.test(msg)) msg = SETUP_MSG;
           if (/להתחבר מחדש/.test(msg)) { setTok(null); showAuth(); }
           throw new Error(msg);
         }
@@ -276,7 +278,8 @@
 
   /* ---------- התחלה ---------- */
   tickCd(); setInterval(tickCd, 1000);
-  api('hInfo').then(function (r) { if (r.drawAt) { drawAt = new Date(r.drawAt).getTime(); tickCd(); } }).catch(function () {});
+  api('hInfo').then(function (r) { if (r.drawAt) { drawAt = new Date(r.drawAt).getTime(); tickCd(); } })
+    .catch(function (er) { if (er.message === SETUP_MSG) { $('setup-note').hidden = false; } });
   if (tok()) {
     api('hMe').then(function (r) { showDash(r.data); }).catch(function () { showAuth(); });
   }

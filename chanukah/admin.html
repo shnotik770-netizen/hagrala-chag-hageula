@@ -67,7 +67,8 @@
   function toast(m, e) { var t = $('toast'); t.textContent = m; t.className = 'toast' + (e ? ' err' : ''); t.hidden = false; setTimeout(function () { t.hidden = true; }, 3000); }
   function d(v) { if (!v) return ''; var x = new Date(v); return x.getDate() + '.' + (x.getMonth() + 1) + ' ' + ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); }
   function load() {
-    HG.api('hAdmin').then(function (r) { data = r; render(); $('dash').hidden = false; }).catch(function (e) { toast(e.message, true); });
+    HG.api('hAdmin').then(function (r) { data = r; render(); $('dash').hidden = false; })
+      .catch(function (e) { toast(/פעולה לא מוכרת/.test(e.message) ? 'השרת של הגרלת חנוכה עדיין לא עלה — נסו שוב בעוד כמה שעות.' : e.message, true); });
   }
   function render() {
     var f = data.families, kids = 0, tickets = 0, bonus = 0, photos = 0;
