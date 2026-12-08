@@ -168,7 +168,7 @@
         '<rect class="cnd" x="' + (x - 5) + '" y="64" width="10" height="28" rx="2"/>' +
         (st === 'off' ? '' : flame(x, 64, st)) +
         '<text class="num" x="' + x + '" y="26">' + n + '</text>' +
-        (st !== 'off' && rep(k, n).chesed ? '<text class="hrt" x="' + x + '" y="122">❤</text>' : '') +
+        (st !== 'off' && rep(k, n).chesed ? '<text class="hrt" x="' + x + '" y="84">❤</text>' : '') +
         '<rect class="hit" x="' + (x - 19) + '" y="8" width="38" height="124"/></g>';
     }
     return '<svg class="menorah' + (mini ? ' mini' : '') + '" viewBox="0 0 360 244" role="img" aria-label="חנוכיה של ' + esc(k.name) + '">' + g + '</svg>';
