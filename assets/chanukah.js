@@ -209,7 +209,7 @@
 
     var phN = (D.photos || []).filter(function (p) { return p.kind === 'night' + night; }).length;
     var phB = (D.photos || []).filter(function (p) { return p.kind === 'bonus'; }).length;
-    $('ph-night-st').textContent = phN ? '✓ הועלו ' + phN + ' תמונות לערב הזה' : '';
+    $('ph-night-st').textContent = phN ? '✓ הועלו ' + phN + ' תמונות ללילה הזה' : '';
     $('ph-bonus-st').textContent = phB ? '✓ הועלו ' + phB + ' תמונות' : '';
 
     $('m-kids').innerHTML = D.kids.map(function (k) {
@@ -231,7 +231,7 @@
     var litN = 0; for (var n = 1; n <= 8; n++) if (/lit|full/.test(nightState(k, n))) litN++;
     $('km-body').innerHTML =
       '<div class="kid-h"><b>' + esc(k.name) + '</b><span>🎟 ' + k.tickets + ' כרטיסים • 🕯️ ' + litN + ' נרות דולקים</span></div>' +
-      '<p class="km-hint">👆 לוחצים על נר כדי לבחור ערב</p>' + menorahSvg(k) +
+      '<p class="km-hint">👆 לוחצים על נר כדי לבחור לילה</p>' + menorahSvg(k) +
       '<div class="mk-night">' + NIGHT_NAMES[sn] + ' • ' + nightDate(sn) + '</div>' +
       '<div class="tg">' + TASKS.map(function (t) {
         return '<button type="button" data-kid="' + esc(k.id) + '" data-sn="' + sn + '" data-t="' + t.k + '" class="' + (r[t.k] ? 'on' : '') + '"' + (D.closed ? ' disabled' : '') + '><i>' + t.i + '</i>' + t.t + '</button>';

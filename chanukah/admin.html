@@ -73,7 +73,7 @@
   function render() {
     var f = data.families, kids = 0, tickets = 0, bonus = 0, photos = 0;
     f.forEach(function (x) { kids += x.kids.filter(function (k) { return k.status === 'פעיל'; }).length; tickets += x.total; photos += x.photos.length; bonus += x.kids.filter(function (k) { return k.bonus; }).length; });
-    $('meta').textContent = 'נפתחו ' + data.openNights + ' ערבים מתוך 8 • ההגרלה: ' + d(data.drawAt) + (data.closed ? ' • הדיווח סגור' : '');
+    $('meta').textContent = 'נפתחו ' + data.openNights + ' לילות מתוך 8 • ההגרלה: ' + d(data.drawAt) + (data.closed ? ' • הדיווח סגור' : '');
     $('stats').innerHTML = [['משפחות', f.length], ['ילדים פעילים', kids], ['כרטיסי הגרלה', tickets], ['הדלקות חסד', bonus], ['תמונות', photos]]
       .map(function (s) { return '<div><b>' + s[1] + '</b>' + s[0] + '</div>'; }).join('');
     var pend = f.filter(function (x) { return x.pending; });
@@ -104,7 +104,7 @@
   $('reload').onclick = load;
   $('csv').onclick = function () {
     if (!data) return;
-    var rows = [['שם ההורה', 'טלפון', 'שם הילד/ה', 'סטטוס', 'כרטיסים', 'ערבים שדווחו', 'הדלקת חסד', 'מאשר תמונת זוכה', 'מסכים לקבל עדכונים']];
+    var rows = [['שם ההורה', 'טלפון', 'שם הילד/ה', 'סטטוס', 'כרטיסים', 'לילות שדווחו', 'הדלקת חסד', 'מאשר תמונת זוכה', 'מסכים לקבל עדכונים']];
     data.families.forEach(function (x) { x.kids.forEach(function (k) { rows.push([x.parentName, x.phone, k.name, k.status, k.tickets, k.nights, k.bonus ? 'כן' : '', x.photoOk ? 'כן' : '', x.updatesOk ? 'כן' : '']); }); });
     var csv = '﻿' + rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'chanukah-participants.csv'; a.click();
