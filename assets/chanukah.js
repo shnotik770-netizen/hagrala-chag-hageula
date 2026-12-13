@@ -377,14 +377,99 @@
     img.src = url;
   }
 
+
+  /* ---------- חדר ההגרלה ---------- */
+  var lastStats = null, drOn = false, drTk = 0, drTkTimer = null, drInfoTimer = null;
+  var DR_START = new Date('2026-12-04T17:00:00+02:00').getTime();
+  var SHAPES = [
+    '<svg viewBox="0 0 40 52"><path d="M20 2v8" stroke="#c8922a" stroke-width="4" stroke-linecap="round"/><path d="M6 12h28l-3 22-11 16-11-16z" fill="#f6c95c" stroke="#c8922a" stroke-width="2"/><text x="20" y="31" font-size="14" text-anchor="middle" fill="#8a5a00" font-weight="900">נ</text></svg>',
+    '<svg viewBox="0 0 40 40"><path d="M20 2l5 12 13 1-10 8 3 13-11-7-11 7 3-13-10-8 13-1z" fill="#ffe08a"/></svg>',
+    '<svg viewBox="0 0 30 70"><path d="M15 2c6 8 7 13 0 20-7-7-6-12 0-20z" fill="#ffb238"/><path d="M15 9c3 5 3 8 0 11-3-3-3-6 0-11z" fill="#fff3b0"/><rect x="8" y="24" width="14" height="44" rx="3" fill="#cfe0ff" stroke="#9db6e8"/></svg>',
+    '<svg viewBox="0 0 50 40"><ellipse cx="25" cy="22" rx="23" ry="16" fill="#e9b26b"/><ellipse cx="25" cy="17" rx="19" ry="10" fill="#fff" opacity=".95"/><circle cx="25" cy="14" r="5" fill="#e0475b"/></svg>',
+    '<svg viewBox="0 0 40 50"><path d="M14 4h12v6l6 6v26a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V16l6-6z" fill="#f2d48a" stroke="#c8922a" stroke-width="2"/><rect x="12" y="24" width="16" height="10" rx="2" fill="#fffaf0"/></svg>',
+    '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#ffd978" stroke="#d9962c" stroke-width="3"/><text x="20" y="26" font-size="16" text-anchor="middle" fill="#8a5a00" font-weight="900">₪</text></svg>'
+  ];
+  function drSpawn(el) {
+    var sz = 26 + Math.random() * 46;
+    el.innerHTML = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+    el.style.width = sz + 'px';
+    el.style.left = (Math.random() * 96) + '%';
+    el.style.setProperty('--op', (.35 + Math.random() * .45).toFixed(2));
+    el.style.setProperty('--rot', ((Math.random() * 120 - 60) | 0) + 'deg');
+    el.style.animationDuration = (11 + Math.random() * 12).toFixed(1) + 's';
+  }
+  function drFloat() {
+    var box = $('dr-float'); if (box.childNodes.length) return;
+    for (var i = 0; i < 18; i++) {
+      var el = document.createElement('span'); drSpawn(el);
+      el.style.animationDelay = (-Math.random() * 20).toFixed(1) + 's';
+      el.addEventListener('animationiteration', function () { drSpawn(this); });  // מתחלף בכל סיבוב
+      box.appendChild(el);
+    }
+  }
+  function drSlides() {
+    var f = function (n) { return Number(n || 0).toLocaleString('he-IL'); }, st = lastStats || {}, out = [];
+    if (st.total) out.push('<div class="k1">🎟 עד עכשיו נצברו</div><div class="k2">' + f(st.total) + '</div><div class="k3">כרטיסי הגרלה</div>');
+    if (D && D.total) out.push('<div class="k1">🕎 למשפחה שלכם</div><div class="k2">' + f(D.total) + '</div><div class="k3">כרטיסים בהגרלה • בהצלחה!</div>');
+    if (st.kids) out.push('<div class="k1">👧👦 משתתפים</div><div class="k2">' + f(st.kids) + '</div><div class="k3">ילדים מדליקים אור בעפולה</div>');
+    if (st.total) out.push('<div class="k1">מכל סוג</div><div class="row"><div><b>' + f(st.candle) + '</b><small>🕯️ הדלקה</small></div><div><b>' + f(st.tzedaka) + '</b><small>🪙 צדקה</small></div><div><b>' + f(st.pesukim) + '</b><small>📜 פסוקים</small></div><div><b>' + f(st.bonus) + '</b><small>🎁 חסד</small></div></div>');
+    out.push('<div class="k1">🏆 בין הפרסים</div><div class="row"><img src="../assets/ch-bike.jpg" alt=""><img src="../assets/ch-menorah.jpg" alt=""><img src="../assets/ch-books.jpg" alt=""></div><div class="k3">אופניים • חנוכיה יוקרתית • ספרי קודש ועוד</div>');
+    out.push('<div class="k2" style="font-size:30px">"מוסיף והולך ואור"</div><div class="k3">כל נר שהודלק — עוד אור בעולם ✨</div>');
+    return out;
+  }
+  function drTicker() {
+    var sl = drSlides(), box = $('dr-ticker');
+    if (box.childNodes.length !== sl.length) box.innerHTML = sl.map(function (h) { return '<div class="dr-tk">' + h + '</div>'; }).join('');
+    else sl.forEach(function (h, i) { if (!box.childNodes[i].classList.contains('on')) box.childNodes[i].innerHTML = h; });
+    drTk = drTk % sl.length;
+    Array.prototype.forEach.call(box.childNodes, function (n, i) { n.classList.toggle('on', i === drTk); });
+    drTk++;
+  }
+  function drTick() {
+    if (!drOn) return;
+    var left = Math.max(0, drawAt - Date.now()), s = Math.floor(left / 1000);
+    var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    $('dr-d').textContent = d; $('dr-h').textContent = ('0' + h).slice(-2); $('dr-m').textContent = ('0' + m).slice(-2); $('dr-s').textContent = ('0' + sec).slice(-2);
+    var big, lbl, frac;
+    if (d > 0) { big = d; lbl = d === 1 ? 'יום' : 'ימים'; frac = 1 - left / Math.max(1, drawAt - DR_START); }
+    else if (h > 0) { big = h; lbl = h === 1 ? 'שעה' : 'שעות'; frac = 1 - left / 86400000; }
+    else if (m > 0) { big = m; lbl = m === 1 ? 'דקה' : 'דקות'; frac = 1 - left / 3600000; }
+    else { big = sec; lbl = 'שניות'; frac = 1 - left / 60000; }
+    $('dr-big').textContent = big; $('dr-big-l').textContent = 'עוד ' + lbl;
+    $('dr-arc').style.strokeDashoffset = (603.2 * (1 - Math.min(1, Math.max(0, frac)))).toFixed(1);
+    $('droom').classList.toggle('live', !left);
+    $('dr-sub').innerHTML = left ? 'ממתינים להגרלה<span class="dots"><i>.</i><i>.</i><i>.</i></span> היא תתקיים כאן בשידור חי' : '🔴 ההגרלה מתחילה עכשיו — הישארו כאן!';
+  }
+  function drOpen(push) {
+    if (drOn) return; drOn = true;
+    $('droom').hidden = false; document.body.classList.add('dr-open');
+    drFloat(); drTick(); drTicker();
+    drTkTimer = setInterval(drTicker, 5000);
+    drInfoTimer = setInterval(function () { api('hInfo').then(function (r) { if (r.drawAt) drawAt = new Date(r.drawAt).getTime(); showStats(r.stats); }).catch(function () {}); }, 60000);
+    if (push !== false && location.hash !== '#draw') history.pushState({ dr: 1 }, '', '#draw');
+  }
+  function drClose(fromPop) {
+    if (!drOn) return; drOn = false;
+    $('droom').hidden = true; document.body.classList.remove('dr-open');
+    clearInterval(drTkTimer); clearInterval(drInfoTimer);
+    if (!fromPop && location.hash === '#draw') history.back();
+  }
+  $('dr-x').onclick = function () { drClose(); };
+  $('cd-bar').onclick = function () { drOpen(); };
+  $('cd-bar').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drOpen(); } };
+  $('stats-top').onclick = function () { drOpen(); };
+  window.addEventListener('popstate', function () { if (location.hash === '#draw') drOpen(false); else drClose(true); });
+  setInterval(drTick, 1000);
+
   /* ---------- התחלה ---------- */
   tickCd(); setInterval(tickCd, 1000);
   function showStats(st) {
     if (!st || !st.total) return;
+    lastStats = st;
     var f = function (n) { return Number(n).toLocaleString('he-IL'); };
     var it = function (i, t, n) { return '<div><i>' + i + '</i><b>' + f(n) + '</b><span>' + t + '</span></div>'; };
     $('stats-top').innerHTML = '<div class="ts-h">🎟 עד עכשיו נצברו <b>' + f(st.total) + '</b> כרטיסי הגרלה' + (st.kids ? ' • ' + f(st.kids) + ' ילדים משתתפים' : '') + '</div>' +
-      '<div class="ts-row">' + it('🕯️', 'הדלקה', st.candle) + it('🪙', 'צדקה', st.tzedaka) + it('📜', '12 פסוקים', st.pesukim) + it('🎁', 'הדלקת חסד', st.bonus) + '</div>';
+      '<div class="ts-row">' + it('🕯️', 'הדלקה', st.candle) + it('🪙', 'צדקה', st.tzedaka) + it('📜', '12 פסוקים', st.pesukim) + it('🎁', 'הדלקת חסד', st.bonus) + '</div><div class="ts-go">⏳ לחדר ההגרלה ←</div>';
     $('stats-top').hidden = false;
   }
   api('hInfo').then(function (r) { if (r.drawAt) { drawAt = new Date(r.drawAt).getTime(); tickCd(); } showStats(r.stats); })
@@ -392,6 +477,7 @@
   if (tok()) {
     api('hMe').then(function (r) { showDash(r.data); }).catch(function () { showAuth(); });
   }
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openKid) { openKid = null; renderModal(); } });
+  if (location.hash === '#draw') drOpen(false);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && drOn && !openKid) drClose(); if (e.key === 'Escape' && openKid) { openKid = null; renderModal(); } });
   window.addEventListener('beforeunload', function (e) { if (Object.keys(dirty).length) { flush(); e.preventDefault(); } });
 })();
