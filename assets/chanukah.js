@@ -382,10 +382,10 @@
   function showStats(st) {
     if (!st || !st.total) return;
     var f = function (n) { return Number(n).toLocaleString('he-IL'); };
-    var it = function (i, t, n) { return '<span class="si">' + i + ' ' + t + ': <b>' + f(n) + '</b></span>'; };
-    $('stats-foot').innerHTML = '<div>🎟 עד עכשיו נצברו <b>' + f(st.total) + '</b> כרטיסי הגרלה</div>' +
-      it('🕯️', 'הדלקה', st.candle) + it('🪙', 'צדקה', st.tzedaka) + it('📜', '12 פסוקים', st.pesukim) + it('🎁', 'הדלקת חסד', st.bonus);
-    $('stats-foot').hidden = false;
+    var it = function (i, t, n) { return '<div><i>' + i + '</i><b>' + f(n) + '</b><span>' + t + '</span></div>'; };
+    $('stats-top').innerHTML = '<div class="ts-h">🎟 עד עכשיו נצברו <b>' + f(st.total) + '</b> כרטיסי הגרלה' + (st.kids ? ' • ' + f(st.kids) + ' ילדים משתתפים' : '') + '</div>' +
+      '<div class="ts-row">' + it('🕯️', 'הדלקה', st.candle) + it('🪙', 'צדקה', st.tzedaka) + it('📜', '12 פסוקים', st.pesukim) + it('🎁', 'הדלקת חסד', st.bonus) + '</div>';
+    $('stats-top').hidden = false;
   }
   api('hInfo').then(function (r) { if (r.drawAt) { drawAt = new Date(r.drawAt).getTime(); tickCd(); } showStats(r.stats); })
     .catch(function (er) { if (er.message === SETUP_MSG) { $('setup-note').hidden = false; } });

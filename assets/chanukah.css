@@ -228,3 +228,14 @@ body.modal-open { overflow: hidden; }
 .ph-who span { font-weight: 800; color: #cfe0ff; width: 100%; }
 .ph-who label { display: inline-flex; gap: 5px; align-items: center; background: rgba(255,255,255,.1); border-radius: 999px; padding: 4px 10px; }
 .ph-who input { width: 18px; height: 18px; }
+
+/* כמה כרטיסים נצברו — בראש הדף */
+.tstats { position: relative; z-index: 2; background: linear-gradient(180deg, #1b3275, #0f1f4d); color: #fff; border-color: #f2c14e; padding: 14px 12px; }
+.tstats[hidden] { display: none; }
+.ts-h { text-align: center; font-size: 18px; font-weight: 800; margin-bottom: 10px; }
+.ts-h b { color: #f2c14e; font-size: 26px; }
+.ts-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ts-row div { background: rgba(255,255,255,.1); border-radius: 12px; padding: 6px 2px; text-align: center; }
+.ts-row i { display: block; font-style: normal; font-size: 20px; }
+.ts-row b { display: block; color: #ffe08a; font-size: 20px; line-height: 1.1; }
+.ts-row span { font-size: 12px; color: #cfe0ff; font-weight: 700; }
