@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Heebo:wght@400;500;700;800;900&family=Suez+One&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/chanukah.css?v=room1">
+<link rel="stylesheet" href="../assets/chanukah.css?v=draw1">
 </head>
 <body>
 
@@ -168,26 +168,32 @@
   <div class="dr-bg" aria-hidden="true"><i class="sc s1"></i><i class="sc s2"></i><i class="sc s3"></i><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div>
   <div class="dr-float" id="dr-float" aria-hidden="true"></div>
   <button type="button" class="dr-x" id="dr-x" aria-label="סגירה">✕</button>
+  <div class="dr-demo" id="dr-demo" hidden></div>
+  <div class="dr-confetti" id="dr-conf" aria-hidden="true"></div>
   <div class="dr-in">
     <div class="dr-bh">ב"ה</div>
     <div class="dr-kicker">הגרלת חנוכה • בית חב"ד עפולה</div>
     <h2 class="dr-title">חדר ההגרלה</h2>
     <div class="dr-sub" id="dr-sub">ממתינים להגרלה… היא תתקיים כאן בשידור חי</div>
-    <div class="dr-ring">
-      <svg viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="drg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd978"/><stop offset="1" stop-color="#d9962c"/></linearGradient></defs>
-        <circle cx="110" cy="110" r="96" class="rg-bg"/><circle cx="110" cy="110" r="96" class="rg-fg" id="dr-arc"/></svg>
-      <div class="dr-ring-in"><b id="dr-big">0</b><span id="dr-big-l">ימים</span></div>
+    <div id="dr-wait">
+      <div class="dr-ring">
+        <svg viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="drg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd978"/><stop offset="1" stop-color="#d9962c"/></linearGradient></defs>
+          <circle cx="110" cy="110" r="96" class="rg-bg"/><circle cx="110" cy="110" r="96" class="rg-fg" id="dr-arc"/></svg>
+        <div class="dr-ring-in"><b id="dr-big">0</b><span id="dr-big-l">ימים</span></div>
+      </div>
+      <div class="dr-cd" id="dr-cd"><div><b id="dr-d">0</b><span>ימים</span></div><div><b id="dr-h">00</b><span>שעות</span></div><div><b id="dr-m">00</b><span>דקות</span></div><div><b id="dr-s">00</b><span>שניות</span></div></div>
+      <div class="dr-when" id="dr-when">📅 יום שני ד' טבת תשפ"ז (14.12) • 20:00</div>
+      <div class="dr-ticker" id="dr-ticker"></div>
+      <div class="dr-plist" id="dr-plist" hidden></div>
     </div>
-    <div class="dr-cd"><div><b id="dr-d">0</b><span>ימים</span></div><div><b id="dr-h">00</b><span>שעות</span></div><div><b id="dr-m">00</b><span>דקות</span></div><div><b id="dr-s">00</b><span>שניות</span></div></div>
-    <div class="dr-when">📅 יום שני ד' טבת תשפ"ז (14.12) • 20:00</div>
-    <div class="dr-ticker" id="dr-ticker"></div>
     <div class="dr-stage" id="dr-stage" hidden></div>
+    <div class="dr-res" id="dr-res" hidden></div>
     <div class="dr-foot">בהצלחה לכולם! 🕎 חנוכה שמח</div>
   </div>
 </div>
 <div class="kmodal" id="kid-modal" hidden><div class="km-sheet"><button type="button" class="km-x" data-close="1" aria-label="סגירה">✕</button><div id="km-body"></div></div></div>
 <div class="toast" id="toast" hidden></div>
 <script src="../assets/config.js"></script>
-<script src="../assets/chanukah.js?v=room1"></script>
+<script src="../assets/chanukah.js?v=draw1"></script>
 </body>
 </html>

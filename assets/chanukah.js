@@ -55,7 +55,7 @@
   var drawAt = new Date(DRAW_AT_DEFAULT).getTime();
   function tickCd() {
     var left = Math.max(0, drawAt - Date.now());
-    if (!left) { $('cd-bar').classList.add('live'); $('cd-bar').querySelector('.cd-label').textContent = '🔴 ההגרלה מתקיימת עכשיו בשידור חי!'; return; }
+    if (!left) return;
     var s = Math.floor(left / 1000);
     $('cd-d').textContent = Math.floor(s / 86400);
     $('cd-h').textContent = ('0' + Math.floor(s % 86400 / 3600)).slice(-2);
@@ -425,33 +425,166 @@
     Array.prototype.forEach.call(box.childNodes, function (n, i) { n.classList.toggle('on', i === drTk); });
     drTk++;
   }
-  function drTick() {
-    if (!drOn) return;
-    var left = Math.max(0, drawAt - Date.now()), s = Math.floor(left / 1000);
-    var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
-    $('dr-d').textContent = d; $('dr-h').textContent = ('0' + h).slice(-2); $('dr-m').textContent = ('0' + m).slice(-2); $('dr-s').textContent = ('0' + sec).slice(-2);
-    var big, lbl, frac;
-    if (d > 0) { big = d; lbl = d === 1 ? 'יום' : 'ימים'; frac = 1 - left / Math.max(1, drawAt - DR_START); }
-    else if (h > 0) { big = h; lbl = h === 1 ? 'שעה' : 'שעות'; frac = 1 - left / 86400000; }
-    else if (m > 0) { big = m; lbl = m === 1 ? 'דקה' : 'דקות'; frac = 1 - left / 3600000; }
-    else { big = sec; lbl = 'שניות'; frac = 1 - left / 60000; }
-    $('dr-big').textContent = big; $('dr-big-l').textContent = 'עוד ' + lbl;
-    $('dr-arc').style.strokeDashoffset = (603.2 * (1 - Math.min(1, Math.max(0, frac)))).toFixed(1);
-    $('droom').classList.toggle('live', !left);
-    $('dr-sub').innerHTML = left ? 'ממתינים להגרלה<span class="dots"><i>.</i><i>.</i><i>.</i></span> היא תתקיים כאן בשידור חי' : '🔴 ההגרלה מתחילה עכשיו — הישארו כאן!';
+  /* ---- ההגרלה: "שידור חי" לפי השעון. כל הדפדפנים מקבלים את התוצאה פעם אחת ומריצים לפי startAt ---- */
+  var DR = null, srvOff = 0, replayAt = null, drPoll = null, drRaf = 0, drLast = '', revealed = {}, reelT = 0, reelName = '';
+  var DEMO = null; // { base, real, speed } — הדמיה למנהל
+  function vnow() { return DEMO ? DEMO.base + (Date.now() - DEMO.real) * DEMO.speed : Date.now() + srvOff; }
+  function drDec(w) { try { var b = atob(String(w).split('').reverse().join('')); return JSON.parse(decodeURIComponent(escape(b))); } catch (e) { return null; } }
+  function drStartAt() { return replayAt != null ? replayAt : (DR && DR.startAt); }
+  function drPlan() {
+    var t = drStartAt(), hold = ((DR && DR.hold) || 10) * 1000;
+    return DR.items.map(function (it) { var o = { it: it, a: t, b: t + it.sec * 1000, c: t + it.sec * 1000 + hold }; t = o.c; return o; });
   }
+  function drPhase() {
+    var now = vnow();
+    if (!DR || !DR.started) return now < drawAt ? 'before' : 'waiting';
+    var pl = drPlan(), s0 = drStartAt();
+    if (!pl.length) return 'done';
+    if (now < s0) return 'lead';
+    if (now >= pl[pl.length - 1].c) return 'done';
+    return 'live';
+  }
+  function drLoad(cb) {
+    return api('hDraw').then(function (r) {
+      var was = DR && DR.started;
+      if (!DEMO) { srvOff = r.now - Date.now(); DR = r; if (r.drawAt) drawAt = new Date(r.drawAt).getTime(); }
+      drBar();
+      if (r.started && !was && !drOn && drPhase() !== 'done') drOpen();  // ההגרלה התחילה — פותחים לכולם
+      if (cb) cb();
+    }).catch(function () {});
+  }
+  function drSchedulePoll() {
+    clearTimeout(drPoll);
+    if (DEMO) return;
+    var ph = DR ? drPhase() : 'before', ms;
+    if (ph === 'waiting') ms = 12000 + Math.random() * 8000;              // ממתינים ללחיצת "התחלה"
+    else if (ph === 'before') ms = Math.max(15000, Math.min(600000, drawAt - vnow() - 5000 + Math.random() * 10000));
+    else return;                                                         // התחילה — לא צריך עוד בקשות
+    drPoll = setTimeout(function () { drLoad(drSchedulePoll); }, ms);
+  }
+  function drBar() {   // הפס האדום למעלה בדף
+    var ph = drPhase(), lab = $('cd-bar').querySelector('.cd-label'), go = $('cd-bar').querySelector('.cd-go');
+    var L = { before: ['⏳ ההגרלה בשידור חי • יום שני ד\' טבת (14.12) • ' + drHM(), 'לחדר ההגרלה ←'],
+      waiting: ['🕯️ ' + drWaitMsg(), 'לחדר ההגרלה ←'],
+      lead: ['🔴 ההגרלה מתחילה עכשיו בשידור חי!', 'לצפייה ←'], live: ['🔴 ההגרלה מתקיימת עכשיו בשידור חי!', 'לצפייה ←'],
+      done: ['🏆 ההגרלה התקיימה — מזל טוב לזוכים!', 'רשימת הזוכים ושידור חוזר ←'] }[ph];
+    if (lab.textContent !== L[0]) lab.textContent = L[0];
+    if (go.textContent !== L[1]) go.textContent = L[1];
+    $('cd-bar').classList.toggle('live', ph !== 'before');
+  }
+  function drHM() { try { return new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(drawAt)); } catch (e) { return '20:00'; } }
+  function drWaitMsg() { return (DR && DR.waitMsg) || 'ההגרלה תתחיל בדקות הקרובות!'; }
+  function f2(n) { return ('0' + n).slice(-2); }
+  function drWaitView(ph) {
+    var now = vnow(), left = Math.max(0, (ph === 'lead' ? drStartAt() : drawAt) - now), s = Math.ceil(left / 1000);
+    var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    $('dr-d').textContent = d; $('dr-h').textContent = f2(h); $('dr-m').textContent = f2(m); $('dr-s').textContent = f2(sec);
+    $('dr-cd').hidden = ph !== 'before';
+    var wt = '📅 יום שני ד\' טבת תשפ"ז (14.12) • ' + drHM(); if (ph === 'before' && $('dr-when').textContent !== wt) $('dr-when').textContent = wt;
+    $('dr-when').hidden = ph !== 'before';
+    var big, lbl, frac;
+    if (ph === 'waiting') { big = '✨'; lbl = 'בדקות הקרובות'; frac = (now / 2000) % 1; }
+    else if (ph === 'lead') { big = s; lbl = replayAt != null ? 'שידור חוזר בעוד' : 'מתחילים בעוד'; frac = 1 - left / ((replayAt != null ? 4 : 30) * 1000); }
+    else if (d > 0) { big = d; lbl = 'עוד ' + (d === 1 ? 'יום' : 'ימים'); frac = 1 - left / Math.max(1, drawAt - DR_START); }
+    else if (h > 0) { big = h; lbl = 'עוד ' + (h === 1 ? 'שעה' : 'שעות'); frac = 1 - left / 86400000; }
+    else if (m > 0) { big = m; lbl = 'עוד ' + (m === 1 ? 'דקה' : 'דקות'); frac = 1 - left / 3600000; }
+    else { big = sec; lbl = 'עוד שניות'; frac = 1 - left / 60000; }
+    $('dr-big').textContent = big; $('dr-big-l').textContent = lbl;
+    $('dr-arc').style.strokeDashoffset = (603.2 * (1 - Math.min(1, Math.max(0, frac)))).toFixed(1);
+    $('droom').classList.toggle('live', ph !== 'before');
+    $('dr-sub').innerHTML = ph === 'before' ? 'ממתינים להגרלה<span class="dots"><i>.</i><i>.</i><i>.</i></span> היא תתקיים כאן בשידור חי'
+      : ph === 'waiting' ? '🕯️ ' + esc(drWaitMsg()) : replayAt != null ? '⏪ שידור חוזר של ההגרלה' : '🔴 ההגרלה מתחילה — בהצלחה לכולם!';
+    var pl = DR && DR.items && DR.items.length ? DR.items : null;
+    $('dr-plist').hidden = !pl;
+    if (pl) { var html = '<h3>🏆 סדר ההגרלות</h3><ol>' + pl.map(function (it) { return '<li><b>' + it.n + '</b>' + esc(it.name) + '</li>'; }).join('') + '</ol>';
+      if ($('dr-plist').innerHTML !== html) $('dr-plist').innerHTML = html; }
+  }
+  function drWinHtml(w, big) {
+    if (!w) return '<div class="dw-none">אין זוכה</div>';
+    return '<div class="dw-kid">' + esc(w.kid) + '</div><div class="dw-fam">' + esc(w.parent) + (w.tail ? ' • טל׳ ‎***' + esc(w.tail) : '') + '</div>' +
+      (big ? '<div class="dw-t">🎟 עם ' + w.t + ' כרטיסים</div>' : '');
+  }
+  function drConfetti() {
+    var box = $('dr-conf'), cols = ['#f2c14e', '#1b3275', '#e0475b', '#7cc4ff', '#ffd978', '#4caf7d'], h = '';
+    for (var i = 0; i < 70; i++) h += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;background:' + cols[i % cols.length] + ';animation-delay:' + (Math.random() * .6).toFixed(2) + 's;animation-duration:' + (2.2 + Math.random() * 1.6).toFixed(2) + 's;--dx:' + ((Math.random() * 160 - 80) | 0) + 'px"></i>';
+    box.innerHTML = h; clearTimeout(drConfetti.t); drConfetti.t = setTimeout(function () { box.innerHTML = ''; }, 4200);
+  }
+  function drLiveView() {
+    var now = vnow(), pl = drPlan(), cur = 0;
+    for (var i = 0; i < pl.length; i++) if (now >= pl[i].a) cur = i;
+    var P = pl[cur], spin = now < P.b, w = drDec(P.it.w), next = pl[cur + 1];
+    var key = cur + (spin ? 's' : 'r') + (replayAt != null ? 'R' : '');
+    var badge = replayAt != null ? '<span class="dr-badge rp">⏪ שידור חוזר</span>' : '<span class="dr-badge">🔴 שידור חי</span>';
+    if (drLast !== key) {
+      drLast = key;
+      $('dr-stage').innerHTML = badge + '<div class="ds-n">הגרלה ' + P.it.n + ' מתוך ' + pl.length + '</div>' +
+        '<div class="ds-prize">🎁 ' + esc(P.it.name) + '</div>' +
+        '<div class="ds-reel' + (spin ? ' spin' : ' won') + '" id="ds-reel">' + (spin ? '<div class="ds-name" id="ds-name"></div>' : drWinHtml(w, true)) + '</div>' +
+        '<div class="ds-bar"><i id="ds-bar"></i></div>' +
+        (spin ? '<div class="ds-hint">' + (DR.tickets ? 'מגרילים מתוך ' + Number(DR.tickets).toLocaleString('he-IL') + ' כרטיסים…' : 'מגרילים…') + '</div>'
+          : '<div class="ds-mazal">🎉 מזל טוב!</div>' + (next ? '<div class="ds-next">ההגרלה הבאה: <b>' + esc(next.it.name) + '</b></div>' : '<div class="ds-next">זו הייתה ההגרלה האחרונה ✨</div>')) +
+        (replayAt != null ? '<button type="button" class="btn light ds-skip" id="ds-skip">⏭ דלג לסוף</button>' : '');
+      if (!spin && !revealed[key]) { revealed[key] = 1; drConfetti(); }
+      if ($('ds-skip')) $('ds-skip').onclick = function () { replayAt = null; drRender(); };
+      drResList(pl, cur, spin);
+    }
+    var bar = $('ds-bar');
+    if (bar) bar.style.width = (spin ? Math.min(100, (now - P.a) / (P.b - P.a) * 100) : Math.min(100, (now - P.b) / (P.c - P.b) * 100)).toFixed(1) + '%';
+    if (spin) {
+      var p = (now - P.a) / (P.b - P.a), delay = 45 + 650 * Math.pow(p, 3);
+      if (Date.now() - reelT > delay) {
+        reelT = Date.now();
+        var pool = DR.pool && DR.pool.length ? DR.pool : ['✨'], nm;
+        do { nm = pool[Math.floor(Math.random() * pool.length)]; } while (pool.length > 1 && nm === reelName);
+        reelName = nm; var el = $('ds-name'); if (el) { el.textContent = nm; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+      }
+    }
+  }
+  function drResList(pl, upto, spinning) {
+    var done = pl.filter(function (x, i) { return i < upto || (i === upto && !spinning); });
+    $('dr-res').hidden = !done.length;
+    $('dr-res').innerHTML = '<h3>🏆 הזוכים עד עכשיו</h3>' + drTable(done.map(function (x) { return x.it; }).reverse());
+  }
+  function drTable(items) {
+    return '<ul class="dr-wl">' + items.map(function (it) { var w = drDec(it.w);
+      return '<li><span class="wn">' + it.n + '</span><span class="wp">' + esc(it.name) + '</span><span class="ww">' + (w ? '<b>' + esc(w.kid) + '</b> <small>' + esc(w.parent) + (w.tail ? ' • ‎***' + esc(w.tail) : '') + '</small>' : '—') + '</span></li>'; }).join('') + '</ul>';
+  }
+  function drDoneView() {
+    if (drLast === 'done') return; drLast = 'done';
+    $('dr-stage').innerHTML = '<div class="ds-end">🎉 ההגרלה הסתיימה!</div><div class="ds-end2">מזל טוב לכל הזוכים • תודה לכל המשתתפים</div>' +
+      '<div class="ds-btns"><button type="button" class="btn gold" id="ds-replay">▶ צפייה בשידור חוזר</button></div>';
+    $('dr-res').hidden = false;
+    $('dr-res').innerHTML = '<h3>🏆 רשימת הזוכים</h3>' + drTable(DR.items) + (DR.tickets ? '<p class="dr-stat">הוגרל מתוך ' + Number(DR.tickets).toLocaleString('he-IL') + ' כרטיסים של ' + Number(DR.entrants).toLocaleString('he-IL') + ' ילדים</p>' : '');
+    $('ds-replay').onclick = function () { replayAt = vnow() + 4000; revealed = {}; drLast = ''; drRender(); $('droom').scrollTop = 0; };
+  }
+  function drRender() {
+    drBar();
+    if (!drOn) return;
+    var ph = drPhase();
+    if (ph === 'done' && replayAt != null) { replayAt = null; drLast = ''; }
+    ph = drPhase();
+    var stage = ph === 'live' || ph === 'done';
+    $('dr-wait').hidden = stage; $('dr-stage').hidden = !stage;
+    $('droom').classList.toggle('staged', stage);
+    if (!stage) { if (drLast) { drLast = ''; $('dr-res').hidden = true; } drWaitView(ph); }
+    else if (ph === 'live') drLiveView();
+    else drDoneView();
+  }
+  function drLoop() { cancelAnimationFrame(drRaf); if (!drOn) return; drRender(); drRaf = requestAnimationFrame(drLoop); }
   function drOpen(push) {
-    if (drOn) return; drOn = true;
+    if (drOn) return; drOn = true; drLast = '';
     $('droom').hidden = false; document.body.classList.add('dr-open');
-    drFloat(); drTick(); drTicker();
+    drFloat(); drTicker(); drLoop();
     drTkTimer = setInterval(drTicker, 5000);
-    drInfoTimer = setInterval(function () { api('hInfo').then(function (r) { if (r.drawAt) drawAt = new Date(r.drawAt).getTime(); showStats(r.stats); }).catch(function () {}); }, 60000);
-    if (push !== false && location.hash !== '#draw') history.pushState({ dr: 1 }, '', '#draw');
+    drInfoTimer = setInterval(function () { api('hInfo').then(function (r) { showStats(r.stats); }).catch(function () {}); }, 60000);
+    if (!DEMO && !DR) drLoad(drSchedulePoll);
+    if (push !== false && !DEMO && location.hash !== '#draw') history.pushState({ dr: 1 }, '', '#draw');
   }
   function drClose(fromPop) {
-    if (!drOn) return; drOn = false;
+    if (!drOn) return; drOn = false; cancelAnimationFrame(drRaf);
     $('droom').hidden = true; document.body.classList.remove('dr-open');
     clearInterval(drTkTimer); clearInterval(drInfoTimer);
+    if (DEMO) { location.href = 'admin.html'; return; }
     if (!fromPop && location.hash === '#draw') history.back();
   }
   $('dr-x').onclick = function () { drClose(); };
@@ -459,7 +592,44 @@
   $('cd-bar').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drOpen(); } };
   $('stats-top').onclick = function () { drOpen(); };
   window.addEventListener('popstate', function () { if (location.hash === '#draw') drOpen(false); else drClose(true); });
-  setInterval(drTick, 1000);
+  setInterval(function () { if (!drOn) drBar(); }, 1000);
+
+  /* ---- הדמיה למנהל: chanukah/#draw-demo (צריך להיות מחובר בדף הניהול) ---- */
+  function drDemo() {
+    var at = null; try { at = localStorage.getItem('hagrala_admin_token'); } catch (e) {}
+    DEMO = { base: Date.now(), real: Date.now(), speed: 1 };
+    var pub = null, pv = null, bar = $('dr-demo'); bar.hidden = false;
+    bar.innerHTML = '<b>🎬 הדמיה למנהל</b> — רק אתה רואה, לא נשמר כלום<div class="dd-btns">' +
+      '<button data-s="before">1. לפני 20:00</button><button data-s="waiting">2. אחרי 20:00 – ממתינים</button>' +
+      '<button data-s="start">3. ▶ לחיצה על "התחלה"</button><button data-s="done">4. אחרי ההגרלה</button>' +
+      '<label>מהירות <select id="dd-sp"><option value="1">רגילה</option><option value="3">×3</option><option value="8">×8</option></select></label></div>';
+    function setNow(t) { DEMO.base = t; DEMO.real = Date.now(); }
+    function go(s) {
+      replayAt = null; drLast = ''; revealed = {}; $('dr-res').hidden = true;
+      Array.prototype.forEach.call(bar.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-s') === s); });
+      if (s === 'before') { DR = pub; setNow(drawAt - (83 * 60 + 20) * 1000); }
+      else if (s === 'waiting') { DR = pub; setNow(drawAt + 90 * 1000); }
+      else { DR = Object.assign({}, pv); var total = drPlanLen(DR);
+        if (s === 'start') { setNow(drawAt + 5 * 60000); DR.startAt = vnow() + 30000; }
+        else { setNow(drawAt + 30 * 60000); DR.startAt = vnow() - total - 60000; } }
+      drRender();
+    }
+    function drPlanLen(d) { return d.items.reduce(function (s, it) { return s + (it.sec + (d.hold || 10)) * 1000; }, 0); }
+    bar.onclick = function (e) {
+      var s = e.target.getAttribute && e.target.getAttribute('data-s'); if (!s) return;
+      if (s === 'start') { e.target.disabled = true; api('hDrawPreview', { token: at }).then(function (r) { pv = r; go('start'); }).catch(function (er) { toast(er.message, true); }).then(function () { e.target.disabled = false; }); }
+      else go(s);
+    };
+    $('dd-sp').onchange = function () { var n = vnow(); DEMO.speed = Number(this.value); setNow(n); };
+    if (!at) { bar.innerHTML = '<b>🎬 הדמיה</b> — צריך להתחבר קודם בדף הניהול (admin.html) ואז לחזור לכאן.'; }
+    drOpen(false);
+    Promise.all([api('hDraw'), at ? api('hDrawPreview', { token: at }) : null]).then(function (rs) {
+      pub = rs[0]; pv = rs[1]; if (pub.drawAt) drawAt = new Date(pub.drawAt).getTime();
+      if (!pv) { DR = pub; return; }
+      if (!pv.items.length) toast('אין עדיין פרסים ברשימה — מוסיפים בדף הניהול', true);
+      go('before');
+    }).catch(function (er) { toast(er.message, true); });
+  }
 
   /* ---------- התחלה ---------- */
   tickCd(); setInterval(tickCd, 1000);
@@ -477,7 +647,8 @@
   if (tok()) {
     api('hMe').then(function (r) { showDash(r.data); }).catch(function () { showAuth(); });
   }
-  if (location.hash === '#draw') drOpen(false);
+  if (location.hash === '#draw-demo') drDemo();
+  else { drLoad(drSchedulePoll); if (location.hash === '#draw') drOpen(false); }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && drOn && !openKid) drClose(); if (e.key === 'Escape' && openKid) { openKid = null; renderModal(); } });
   window.addEventListener('beforeunload', function (e) { if (Object.keys(dirty).length) { flush(); e.preventDefault(); } });
 })();

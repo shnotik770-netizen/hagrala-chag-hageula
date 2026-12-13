@@ -87,6 +87,13 @@ function doPost(e) {
       case 'hAdmin': requireAdmin_(body); return json_(hAdmin_());
       case 'hApprove': requireAdmin_(body); return json_(hApprove_(body));
       case 'hPhotos': requireAdmin_(body); return json_(hPhotos_());
+      case 'hDraw': return json_(hDraw_());
+      case 'hDrawAdmin': requireAdmin_(body); return json_(hDrawAdmin_());
+      case 'hDrawSetup': requireAdmin_(body); return json_(hDrawSetup_(body));
+      case 'hDrawStart': requireAdmin_(body); return json_(hDrawStart_(body));
+      case 'hDrawPreview': requireAdmin_(body); return json_(hDrawPreview_());
+      case 'hDrawReset': requireAdmin_(body); return json_(hDrawReset_(body));
+      case 'hDrawSms': requireAdmin_(body); return json_(hDrawSms_(body));
       case 'ticketEdit': return json_(ticketEdit_(body));
       case 'adminData': requireAdmin_(body); return json_(adminData_());
       case 'adminAddCoupon': requireAdmin_(body); return json_(adminAddCoupon_(body));
@@ -1281,7 +1288,15 @@ function hOpenNights_() {
   return Math.max(0, Math.min(H.NIGHTS, n));
 }
 function hDrawAt_() { return prop_('HANUKKAH_DRAW_AT') || H.DRAW_AT; }
-function hClosed_() { return Date.now() >= new Date(hDrawAt_()).getTime() || prop_('HANUKKAH_LOCKED') === '1'; }
+/** ההרשמה והדיווח: auto = נסגר בשעת ההגרלה; open = פתוח ידנית עד שלוחצים "התחלה"; closed = סגור ידנית. */
+function hRegMode_() { return prop_('HANUKKAH_REG') || 'auto'; }
+function hClosed_() {
+  if (prop_('HANUKKAH_LOCKED') === '1') return true;
+  var m = hRegMode_();
+  if (m === 'open') return false;
+  if (m === 'closed') return true;
+  return Date.now() >= new Date(hDrawAt_()).getTime();
+}
 
 /* ---- כניסה: קוד SMS + טוקן חתום (בלי לשמור סשנים) ---- */
 function hSecret_() {
@@ -1585,3 +1600,179 @@ function hApprove_(body) {
   return hAdmin_();
 }
 
+
+/* =====================================================================
+ *  הגרלת חנוכה — "שידור חי מדומה"
+ *  המנהל קובע מראש את רשימת הפרסים לפי הסדר + כמה שניות כל הגרלה.
+ *  אחרי שעת ההגרלה לוחצים "התחלה": השרת מגריל את כל הזוכים בבת אחת ושומר.
+ *  כל הדפדפנים מקבלים את התוצאה פעם אחת ומריצים את ההגרלות לפי השעון (startAt),
+ *  כך שכולם רואים אותו דבר באותו רגע, ומי שנכנס אחר כך רואה שידור חוזר / רשימת זוכים.
+ *  שיטת ההגרלה: כל כרטיס = סיכוי אחד. ילד שזכה יוצא מההגרלה (כל ילד זוכה פעם אחת לכל היותר);
+ *  אפשר לבחור "פרס אחד למשפחה" — ואז כל ילדי המשפחה יוצאים אחרי זכייה.
+ * ===================================================================== */
+HS.WIN = 'חנוכה זוכים';
+HEADERS[HS.WIN] = ['מס\' הגרלה', 'פרס', 'שם הילד/ה', 'שם ההורה', 'טלפון', 'כרטיסי הילד', 'הוגרל ב', 'SMS נשלח'];
+var HD = { LEAD_SEC: 30, HOLD_SEC: 10, DEF_SEC: 20 };
+
+function hDrawCfg_() {
+  var c; try { c = JSON.parse(prop_('HANUKKAH_DRAW_CFG') || '{}'); } catch (e) { c = {}; }
+  c.prizes = c.prizes || [];
+  c.onePerFamily = !!c.onePerFamily;
+  c.sms = c.sms || 'מזל טוב {ילד}! 🎉\nזכית ב{פרס} (הגרלה מס\' {מספר}) בהגרלת חנוכה של בית חב"ד עפולה.\nניצור קשר לתיאום קבלת הפרס. חנוכה שמח!';
+  return c;
+}
+function hDrawState_() { try { return JSON.parse(prop_('HANUKKAH_DRAW') || 'null'); } catch (e) { return null; } }
+
+function hDrawSetup_(body) {
+  var c = hDrawCfg_();
+  if (hDrawState_() && body.prizes) throw userError_('ההגרלה כבר התבצעה — אי אפשר לשנות את רשימת הפרסים.');
+  if (body.prizes) c.prizes = [].concat(body.prizes).slice(0, 40).map(function (x) {
+    return { name: clean_(x.name, 60), sec: Math.max(5, Math.min(120, Number(x.sec) || HD.DEF_SEC)) };
+  }).filter(function (x) { return x.name; });
+  if (body.onePerFamily != null) c.onePerFamily = !!body.onePerFamily;
+  if (body.sms != null) c.sms = String(body.sms).slice(0, 500);
+  if (body.waitMsg != null) c.waitMsg = clean_(body.waitMsg, 120);
+  var P = PropertiesService.getScriptProperties();
+  if (body.regMode != null) { if (['auto', 'open', 'closed'].indexOf(body.regMode) < 0) throw userError_('מצב הרשמה לא תקין.'); P.setProperty('HANUKKAH_REG', body.regMode); }
+  if (body.drawAt) {
+    var d = new Date(body.drawAt);
+    if (isNaN(d.getTime())) throw userError_('שעת הגרלה לא תקינה.');
+    P.setProperty('HANUKKAH_DRAW_AT', d.toISOString());
+  }
+  P.setProperty('HANUKKAH_DRAW_CFG', JSON.stringify(c));
+  CacheService.getScriptCache().remove('h_stats');
+  CacheService.getScriptCache().remove('h_draw');
+  return hDrawAdmin_();
+}
+
+function hRnd_() { return parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) / 281474976710656; }
+
+/** מגריל את כל הפרסים לפי כרטיסי הילדים. מחזיר { items, pool, entrants, tickets } */
+function hDrawRun_(c) {
+  var fam = {};
+  rows_(HS.FAM).forEach(function (r) { fam[String(r[0]).replace(/^'/, '')] = String(r[1]).replace(/^'/, ''); });
+  var reps = {};
+  rows_(HS.REP).forEach(function (r) { (reps[String(r[1])] = reps[String(r[1])] || {})[String(r[3])] = hParseRep_(r); });
+  var kids = [];
+  rows_(HS.KIDS).forEach(function (r) {
+    var k = { id: String(r[0]), phone: String(r[1]).replace(/^'/, ''), name: String(r[2]).replace(/^'/, ''), status: String(r[3]) };
+    k.reports = reps[k.id] || {}; k.tickets = hKidTickets_(k); delete k.reports;
+    if (k.tickets > 0) kids.push(k);
+  });
+  var tickets = kids.reduce(function (s, k) { return s + k.tickets; }, 0), entrants = kids.length;
+  var pool = kids.map(function (k) { return k.name; });
+  var items = c.prizes.map(function (p, i) {
+    var it = { n: i + 1, name: p.name, sec: p.sec, w: null };
+    var tot = kids.reduce(function (s, k) { return s + k.tickets; }, 0);
+    if (!tot) return it;
+    var x = hRnd_() * tot, win = kids[kids.length - 1];
+    for (var j = 0; j < kids.length; j++) { x -= kids[j].tickets; if (x < 0) { win = kids[j]; break; } }
+    it.w = { kid: win.name, parent: fam[win.phone] || '', phone: win.phone, t: win.tickets };
+    kids = kids.filter(function (k) { return c.onePerFamily ? k.phone !== win.phone : k.id !== win.id; });
+    return it;
+  });
+  // ערבוב רשימת השמות לגלגל (בלי טלפונים) — עד ~350 שמות
+  for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(hRnd_() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+  return { items: items, pool: pool.slice(0, 350), entrants: entrants, tickets: tickets };
+}
+
+/** מה שהציבור מקבל: בלי טלפון מלא — רק 3 ספרות אחרונות. הזוכים "מוסתרים" (לא סוד, רק שלא יקפצו בעין). */
+function hDrawPub_(st, c) {
+  var items = (st ? st.items : c.prizes.map(function (p, i) { return { n: i + 1, name: p.name, sec: p.sec }; })).map(function (it) {
+    var o = { n: it.n, name: it.name, sec: it.sec };
+    if (it.w) o.w = Utilities.base64Encode(JSON.stringify({ kid: it.w.kid, parent: it.w.parent, tail: String(it.w.phone).slice(-3), t: it.w.t }), Utilities.Charset.UTF_8).split('').reverse().join('');
+    return o;
+  });
+  return { ok: true, now: Date.now(), drawAt: hDrawAt_(), hold: HD.HOLD_SEC, items: items, waitMsg: c.waitMsg || '',
+    started: !!st, startAt: st ? st.startAt : null, pool: st ? st.pool : [], entrants: st ? st.entrants : null, tickets: st ? st.tickets : null };
+}
+
+/** ציבורי — כל הדפדפנים. מטמון קצר כדי לעמוד בעומס. */
+function hDraw_() {
+  var cache = CacheService.getScriptCache(), c = cache.get('h_draw'), r;
+  if (c) { r = JSON.parse(c); r.now = Date.now(); return r; }
+  r = hDrawPub_(hDrawState_(), hDrawCfg_());
+  try { cache.put('h_draw', JSON.stringify(r), 20); } catch (e) {}
+  return r;
+}
+
+/** הדמיה למנהל: מגריל לפי הכרטיסים הנוכחיים — לא נשמר כלום. */
+function hDrawPreview_() {
+  var c = hDrawCfg_(), run = hDrawRun_(c);
+  var st = { startAt: Date.now() + 8000, items: run.items, pool: run.pool, entrants: run.entrants, tickets: run.tickets };
+  var r = hDrawPub_(st, c); r.demo = true; return r;
+}
+
+function hDrawStart_(body) {
+  if (Date.now() < new Date(hDrawAt_()).getTime() && !body.early) throw userError_('אפשר להתחיל רק אחרי שעת ההגרלה.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (hDrawState_()) throw userError_('ההגרלה כבר התבצעה.');
+    var c = hDrawCfg_();
+    if (!c.prizes.length) throw userError_('אין פרסים ברשימה.');
+    PropertiesService.getScriptProperties().setProperty('HANUKKAH_LOCKED', '1'); // סוגר דיווחים
+    var run = hDrawRun_(c);
+    if (!run.tickets) throw userError_('אין כרטיסים בהגרלה.');
+    var st = { startAt: Date.now() + HD.LEAD_SEC * 1000, items: run.items, pool: run.pool, entrants: run.entrants, tickets: run.tickets, at: Date.now() };
+    var json = JSON.stringify(st);
+    while (json.length > 8500 && st.pool.length > 20) { st.pool = st.pool.slice(0, Math.floor(st.pool.length * .8)); json = JSON.stringify(st); }
+    PropertiesService.getScriptProperties().setProperty('HANUKKAH_DRAW', json);
+    var sh = sheet_(HS.WIN), now = new Date();
+    st.items.forEach(function (it) {
+      sh.appendRow([it.n, safeCell_(it.name), it.w ? safeCell_(it.w.kid) : '—', it.w ? safeCell_(it.w.parent) : '', it.w ? "'" + it.w.phone : '', it.w ? it.w.t : '', now, '']);
+    });
+    log_('hanukkah_draw', run.entrants + ' kids, ' + run.tickets + ' tickets, ' + st.items.length + ' prizes');
+    CacheService.getScriptCache().remove('h_draw'); CacheService.getScriptCache().remove('h_stats');
+  } finally { lock.releaseLock(); }
+  return hDrawAdmin_();
+}
+
+/** איפוס (רק אם חייבים): מוחק את התוצאה כדי להגריל מחדש. */
+function hDrawReset_(body) {
+  if (body.confirm !== 'איפוס') throw userError_('לאישור כתבו "איפוס".');
+  var st = hDrawState_();
+  PropertiesService.getScriptProperties().deleteProperty('HANUKKAH_DRAW');
+  PropertiesService.getScriptProperties().deleteProperty('HANUKKAH_DRAW_SMS');
+  if (st) { var sh = sheet_(HS.WIN); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, HEADERS[HS.WIN].length).setBackground('#eeeeee').setFontLine('line-through'); sh.appendRow(['— אופס —', '', '', '', '', '', new Date(), '']); }
+  log_('hanukkah_draw_reset', st ? 'reset' : 'nothing');
+  CacheService.getScriptCache().remove('h_draw');
+  return hDrawAdmin_();
+}
+
+function hSmsText_(tpl, it) {
+  return String(tpl).replace(/\{ילד\}/g, it.w.kid).replace(/\{הורה\}/g, it.w.parent).replace(/\{פרס\}/g, it.name).replace(/\{מספר\}/g, it.n);
+}
+
+function hDrawAdmin_() {
+  var c = hDrawCfg_(), st = hDrawState_(), sent = {};
+  try { sent = JSON.parse(prop_('HANUKKAH_DRAW_SMS') || '{}'); } catch (e) {}
+  return { ok: true, now: Date.now(), drawAt: hDrawAt_(), cfg: c, hold: HD.HOLD_SEC, lead: HD.LEAD_SEC, regMode: hRegMode_(), closed: hClosed_(),
+    started: !!st, startAt: st ? st.startAt : null, entrants: st ? st.entrants : null, tickets: st ? st.tickets : null,
+    winners: st ? st.items.map(function (it) { return { n: it.n, name: it.name, w: it.w, sms: sent[it.n] || '' }; }) : [] };
+}
+
+/** שליחת SMS לכל הזוכים בבת אחת — בנוסח שהמנהל אישר. מי שכבר קיבל — מדולג. */
+function hDrawSms_(body) {
+  var st = hDrawState_();
+  if (!st) throw userError_('ההגרלה עוד לא התבצעה.');
+  var c = hDrawCfg_();
+  if (body.sms) { c.sms = String(body.sms).slice(0, 500); PropertiesService.getScriptProperties().setProperty('HANUKKAH_DRAW_CFG', JSON.stringify(c)); }
+  if (c.sms.indexOf('{פרס}') < 0) throw userError_('הנוסח חייב לכלול {פרס} — כדי שכל זוכה ידע מה זכה.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  var ok = 0, fail = 0, skip = 0;
+  try {
+    var sent = {}; try { sent = JSON.parse(prop_('HANUKKAH_DRAW_SMS') || '{}'); } catch (e) {}
+    var sh = sheet_(HS.WIN), rows = rows_(HS.WIN), last = 0;
+    rows.forEach(function (r, i) { if (String(r[0]).indexOf('אופס') >= 0) last = i + 1; });
+    st.items.forEach(function (it) {
+      if (!it.w || sent[it.n]) { skip++; return; }
+      if (sendSmsTo_(it.w.phone, hSmsText_(c.sms, it))) {
+        ok++; sent[it.n] = fmtDate_(new Date());
+        for (var i = last; i < rows.length; i++) if (Number(rows[i][0]) === it.n) sh.getRange(i + 2, 8).setValue(sent[it.n]);
+      } else fail++;
+    });
+    PropertiesService.getScriptProperties().setProperty('HANUKKAH_DRAW_SMS', JSON.stringify(sent));
+  } finally { lock.releaseLock(); }
+  log_('hanukkah_draw_sms', ok + ' sent, ' + fail + ' failed');
+  var r = hDrawAdmin_(); r.sent = ok; r.failed = fail; r.skipped = skip; return r;
+}

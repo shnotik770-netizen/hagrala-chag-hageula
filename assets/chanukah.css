@@ -304,3 +304,59 @@ body.modal-open { overflow: hidden; }
 body.dr-open { overflow: hidden; }
 @media (max-width: 420px) { .dr-title { font-size: 38px; } .dr-ring { width: 190px; height: 190px; } .dr-ring-in b { font-size: 64px; } .dr-cd div { min-width: 60px; } }
 @media (prefers-reduced-motion: reduce) { .dr-float, .dr-bg .orb { display: none; } .dr-bg .sc { animation: none; } .dr-bg .s1 { opacity: 1; } }
+
+/* ---------- ההגרלה עצמה (שידור חי מדומה) ---------- */
+.cd-bar.live { background: linear-gradient(180deg, #b3151c, #7d0b11); }
+.droom.staged .dr-sub { display: none; }
+.dr-plist { margin: 18px auto 0; background: rgba(255,255,255,.82); border: 1.5px solid rgba(242,193,78,.6); border-radius: 22px; padding: 12px 16px; text-align: right; }
+.dr-plist h3, .dr-res h3 { margin: 0 0 8px; text-align: center; color: #0f1f4d; font-size: 19px; }
+.dr-plist ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dr-plist li { display: flex; gap: 10px; align-items: center; font-weight: 700; color: #1b2a5c; }
+.dr-plist li b { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, #ffd978, #e3a93a); color: #0f1f4d; font-size: 14px; }
+.dr-stage { position: relative; margin-top: 14px; background: rgba(255,255,255,.88); border: 2px solid rgba(242,193,78,.75); border-radius: 26px; padding: 18px 14px 16px; box-shadow: 0 20px 40px -24px rgba(15,31,77,.5); }
+.dr-badge { position: absolute; top: -13px; right: 50%; transform: translateX(50%); background: #d01b24; color: #fff; font-weight: 900; font-size: 14px; padding: 3px 14px; border-radius: 999px; box-shadow: 0 4px 12px rgba(208,27,36,.4); animation: drBlink 1.6s infinite; white-space: nowrap; }
+.dr-badge.rp { background: #1b3275; animation: none; }
+@keyframes drBlink { 50% { box-shadow: 0 0 0 6px rgba(208,27,36,.15); } }
+.ds-n { font-weight: 800; color: #7a6a45; font-size: 15px; margin-top: 6px; }
+.ds-prize { font-family: 'Suez One', serif; font-size: 34px; line-height: 1.15; color: #0f1f4d; margin: 4px 0 12px; }
+.ds-reel { min-height: 130px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 20px; background: linear-gradient(180deg, #0f1f4d, #1b3275); color: #fff; padding: 12px; overflow: hidden; }
+.ds-reel.spin { box-shadow: inset 0 0 0 3px rgba(242,193,78,.5); }
+.ds-name { font-family: 'Suez One', serif; font-size: 44px; color: #ffe08a; line-height: 1.1; }
+.ds-name.pop { animation: dsPop .18s ease-out; }
+@keyframes dsPop { from { transform: translateY(-40%); opacity: .2; } }
+.ds-reel.won { background: linear-gradient(180deg, #ffe9a8, #f2c14e); color: #0f1f4d; animation: dsWin .7s cubic-bezier(.2,1.6,.4,1); }
+@keyframes dsWin { from { transform: scale(.7); } }
+.dw-kid { font-family: 'Suez One', serif; font-size: 50px; line-height: 1.05; }
+.dw-fam { font-weight: 800; font-size: 17px; margin-top: 4px; }
+.dw-t { font-size: 14px; font-weight: 700; color: #6d5300; margin-top: 2px; }
+.dw-none { font-weight: 800; }
+.ds-bar { height: 6px; background: rgba(15,31,77,.1); border-radius: 9px; margin: 12px 4px 0; overflow: hidden; }
+.ds-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd978, #d9962c); border-radius: 9px; }
+.ds-hint { margin-top: 8px; font-weight: 700; color: #4a5a85; }
+.ds-mazal { margin-top: 10px; font-family: 'Suez One', serif; font-size: 30px; color: #b3151c; }
+.ds-next { margin-top: 4px; font-weight: 700; color: #4a5a85; font-size: 15px; }
+.ds-skip { margin-top: 12px; font-size: 14px; padding: 6px 14px; }
+.ds-end { font-family: 'Suez One', serif; font-size: 38px; color: #0f1f4d; }
+.ds-end2 { font-weight: 700; color: #4a5a85; }
+.ds-btns { margin-top: 14px; }
+.dr-res { margin-top: 16px; background: rgba(255,255,255,.85); border: 1.5px solid rgba(242,193,78,.6); border-radius: 22px; padding: 12px 12px; text-align: right; }
+.dr-wl { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dr-wl li { display: grid; grid-template-columns: 30px 1fr 1.25fr; gap: 8px; align-items: center; background: #fffaf0; border: 1px solid #f0e0b5; border-radius: 14px; padding: 7px 10px; animation: drIn .5s; }
+.dr-wl .wn { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #0f1f4d; color: #ffe08a; font-weight: 900; font-size: 13px; }
+.dr-wl .wp { font-weight: 800; color: #0f1f4d; }
+.dr-wl .ww b { color: #8a1018; font-size: 17px; } .dr-wl .ww small { display: block; color: #6d6250; font-weight: 600; }
+.dr-stat { text-align: center; font-size: 13px; color: #6d6250; margin: 8px 0 0; }
+.dr-confetti { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+.dr-confetti i { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; animation: drConf 3s ease-in forwards; }
+@keyframes drConf { to { transform: translate(var(--dx), 105vh) rotate(720deg); } }
+.dr-demo { position: sticky; top: 0; z-index: 5; background: #1d1a14; color: #ffe08a; padding: 8px 10px 8px 60px; font-size: 13px; text-align: center; }
+.dr-demo .dd-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; align-items: center; }
+.dr-demo button { border: 0; border-radius: 9px; padding: 6px 10px; font: inherit; font-weight: 800; background: #3a3426; color: #fff; cursor: pointer; }
+.dr-demo button.on { background: #f2c14e; color: #1d1a14; }
+.dr-demo select { font: inherit; border-radius: 6px; }
+@media (max-width: 420px) { .ds-prize { font-size: 28px; } .ds-name { font-size: 36px; } .dw-kid { font-size: 40px; } .dr-wl li { grid-template-columns: 28px 1fr; } .dr-wl .ww { grid-column: 2; } }
+.dr-cd[hidden], .dr-when[hidden], .dr-plist[hidden], .dr-res[hidden], .dr-stage[hidden], #dr-wait[hidden], .dr-demo[hidden] { display: none; }
+.dr-ticker { min-height: 168px; }
+.dr-tk .row { flex-wrap: nowrap; }
+.dr-tk img { height: 64px; width: 88px; }
+.dr-x { z-index: 6; }
