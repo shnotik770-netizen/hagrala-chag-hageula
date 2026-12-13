@@ -1607,8 +1607,8 @@ function hApprove_(body) {
  *  אחרי שעת ההגרלה לוחצים "התחלה": השרת מגריל את כל הזוכים בבת אחת ושומר.
  *  כל הדפדפנים מקבלים את התוצאה פעם אחת ומריצים את ההגרלות לפי השעון (startAt),
  *  כך שכולם רואים אותו דבר באותו רגע, ומי שנכנס אחר כך רואה שידור חוזר / רשימת זוכים.
- *  שיטת ההגרלה: כל כרטיס = סיכוי אחד. ילד שזכה יוצא מההגרלה (כל ילד זוכה פעם אחת לכל היותר);
- *  אפשר לבחור "פרס אחד למשפחה" — ואז כל ילדי המשפחה יוצאים אחרי זכייה.
+ *  שיטת ההגרלה: כל כרטיס = סיכוי אחד. לכל פרס נקבע מה קורה אחרי הזכייה בו:
+ *  kid — רק הילד שזכה יוצא (ברירת מחדל) • family — כל ילדי המשפחה יוצאים • none — אף אחד לא יוצא.
  * ===================================================================== */
 HS.WIN = 'חנוכה זוכים';
 HEADERS[HS.WIN] = ['מס\' הגרלה', 'פרס', 'שם הילד/ה', 'שם ההורה', 'טלפון', 'כרטיסי הילד', 'הוגרל ב', 'SMS נשלח'];
@@ -1617,7 +1617,7 @@ var HD = { LEAD_SEC: 30, HOLD_SEC: 10, DEF_SEC: 20 };
 function hDrawCfg_() {
   var c; try { c = JSON.parse(prop_('HANUKKAH_DRAW_CFG') || '{}'); } catch (e) { c = {}; }
   c.prizes = c.prizes || [];
-  c.onePerFamily = !!c.onePerFamily;
+  c.prizes.forEach(function (p) { if (!p.out) p.out = c.onePerFamily ? 'family' : 'kid'; }); // מה קורה אחרי זכייה בפרס הזה
   c.sms = c.sms || 'מזל טוב {ילד}! 🎉\nזכית ב{פרס} (הגרלה מס\' {מספר}) בהגרלת חנוכה של בית חב"ד עפולה.\nניצור קשר לתיאום קבלת הפרס. חנוכה שמח!';
   return c;
 }
@@ -1627,9 +1627,9 @@ function hDrawSetup_(body) {
   var c = hDrawCfg_();
   if (hDrawState_() && body.prizes) throw userError_('ההגרלה כבר התבצעה — אי אפשר לשנות את רשימת הפרסים.');
   if (body.prizes) c.prizes = [].concat(body.prizes).slice(0, 40).map(function (x) {
-    return { name: clean_(x.name, 60), sec: Math.max(5, Math.min(120, Number(x.sec) || HD.DEF_SEC)) };
+    return { name: clean_(x.name, 60), sec: Math.max(5, Math.min(120, Number(x.sec) || HD.DEF_SEC)), out: ['kid', 'family', 'none'].indexOf(x.out) >= 0 ? x.out : 'kid' };
   }).filter(function (x) { return x.name; });
-  if (body.onePerFamily != null) c.onePerFamily = !!body.onePerFamily;
+  delete c.onePerFamily;
   if (body.sms != null) c.sms = String(body.sms).slice(0, 500);
   if (body.waitMsg != null) c.waitMsg = clean_(body.waitMsg, 120);
   var P = PropertiesService.getScriptProperties();
@@ -1668,7 +1668,8 @@ function hDrawRun_(c) {
     var x = hRnd_() * tot, win = kids[kids.length - 1];
     for (var j = 0; j < kids.length; j++) { x -= kids[j].tickets; if (x < 0) { win = kids[j]; break; } }
     it.w = { kid: win.name, parent: fam[win.phone] || '', phone: win.phone, t: win.tickets };
-    kids = kids.filter(function (k) { return c.onePerFamily ? k.phone !== win.phone : k.id !== win.id; });
+    if (p.out === 'family') kids = kids.filter(function (k) { return k.phone !== win.phone; });   // כל המשפחה יוצאת
+    else if (p.out !== 'none') kids = kids.filter(function (k) { return k.id !== win.id; });     // רק הילד יוצא (ברירת מחדל)
     return it;
   });
   // ערבוב רשימת השמות לגלגל (בלי טלפונים) — עד ~350 שמות

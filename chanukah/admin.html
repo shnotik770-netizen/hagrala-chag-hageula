@@ -72,7 +72,9 @@
   .drw label { display: block; font-weight: 800; font-size: 14px; }
   .drw input, .drw select, .drw textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 8px 10px; border: 1.5px solid #d8c18a; border-radius: 10px; background: #fff; }
   .drw textarea { min-height: 96px; }
-  .pz-row { display: grid; grid-template-columns: 28px 1fr 82px auto; gap: 6px; align-items: center; margin: 5px 0; }
+  .pz-row { display: grid; grid-template-columns: 28px 1fr 70px 1fr auto; gap: 6px; align-items: center; margin: 5px 0; }
+  @media (max-width: 620px) { .pz-row { grid-template-columns: 28px 1fr 64px auto; } .pz-row select { grid-column: 2 / 5; grid-row: 2; } }
+  .pz-row select { font-size: 14px; padding: 7px 6px; }
   .pz-row b { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: var(--gold); font-size: 13px; }
   .pz-row .mv { display: flex; gap: 2px; }
   .pz-row .mv button { border: 0; background: var(--cream); border-radius: 8px; width: 30px; height: 34px; cursor: pointer; font-size: 14px; }
@@ -116,10 +118,9 @@
       <h3>🏆 הפרסים לפי סדר ההגרלה</h3>
       <div id="dw-pz"></div>
       <div class="btns"><button class="btn light" id="dw-add">+ הוספת פרס</button></div>
-      <label style="margin-top:10px;display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="dw-fam" style="width:auto"> פרס אחד לכל משפחה (אחרי זכייה — כל ילדי המשפחה יוצאים)</label>
       <p class="hint" id="dw-len"></p>
       <div class="btns"><button class="btn gold" id="dw-save">💾 שמירת רשימת הפרסים</button></div>
-      <div class="strat"><b>איך מגרילים:</b> כל כרטיס = סיכוי אחד (ילד עם 20 כרטיסים — פי 2 סיכוי מילד עם 10). ילד שזכה יוצא מההגרלה, כך שכל ילד זוכה פעם אחת לכל היותר.
+      <div class="strat"><b>איך מגרילים:</b> כל כרטיס = סיכוי אחד (ילד עם 20 כרטיסים — פי 2 סיכוי מילד עם 10). לכל פרס קובעים מה קורה אחרי הזכייה בו: רק הילד שזכה יוצא (ברירת מחדל), כל ילדי המשפחה יוצאים, או שאף אחד לא יוצא וממשיך להשתתף בפרסים הבאים.
         ברגע הלחיצה על "התחלה" השרת מגריל את כל הפרסים בבת אחת ושומר, ונסגרים ההרשמה והדיווח. אחרי 30 שניות של ספירה לאחור, כל מי שבאתר רואה את ההגרלות אחת אחרי השנייה כאילו בשידור חי:
         כל הגרלה מסתובבת לפי מספר השניות שקבעתם, ואז הזוכה מוצג 10 שניות. מי שנכנס באמצע מצטרף לשידור, ומי שנכנס אחרי הסוף רואה את רשימת הזוכים וכפתור "צפייה בשידור חוזר".</div>
 
@@ -209,15 +210,15 @@
   function fmtT(ms) { return new Date(ms).toLocaleString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }); }
   function dwLoad() { HG.api('hDrawAdmin').then(dwSet).catch(function (e) { $('dw-st').textContent = /פעולה לא מוכרת/.test(e.message) ? 'השרת עוד לא עודכן לגרסה עם ההגרלה.' : e.message; }); }
   function dwSet(r) {
-    DW = r; pz = r.cfg.prizes.map(function (x) { return { name: x.name, sec: x.sec }; });
+    DW = r; pz = r.cfg.prizes.map(function (x) { return { name: x.name, sec: x.sec, out: x.out || 'kid' }; });
     var off = r.now - Date.now(), st = $('dw-st');
     if (r.started) { st.className = 'st done'; st.textContent = '✅ ההגרלה בוצעה • התחילה ' + fmtT(r.startAt) + ' • ' + r.tickets + ' כרטיסים של ' + r.entrants + ' ילדים'; }
     else if (Date.now() + off >= new Date(r.drawAt).getTime()) { st.className = 'st go'; st.textContent = '🟢 עברה שעת ההגרלה — באתר כתוב "' + (r.cfg.waitMsg || 'ההגרלה תתחיל בדקות הקרובות!') + '". אפשר ללחוץ "התחלה".'; }
     else { st.className = 'st'; st.textContent = '⏳ ההגרלה: ' + fmtT(new Date(r.drawAt).getTime()) + ' • ' + pz.length + ' פרסים ברשימה'; }
     $('dw-at').value = localDT(r.drawAt); $('dw-msg').value = r.cfg.waitMsg || ''; $('dw-reg').value = r.regMode;
     $('dw-reg-st').textContent = r.closed ? '🔒 כרגע ההרשמה והדיווח סגורים.' : '🔓 כרגע אפשר להירשם ולדווח.';
-    $('dw-fam').checked = !!r.cfg.onePerFamily; $('dw-sms').value = r.cfg.sms;
-    ['dw-add', 'dw-save', 'dw-fam', 'dw-start'].forEach(function (id) { $(id).disabled = r.started; });
+    $('dw-sms').value = r.cfg.sms;
+    ['dw-add', 'dw-save', 'dw-start'].forEach(function (id) { $(id).disabled = r.started; });
     $('dw-start').textContent = r.started ? '✅ ההגרלה בוצעה' : '▶ התחלת ההגרלה עכשיו';
     renderPz(); renderWins();
   }
@@ -226,17 +227,19 @@
     $('dw-pz').innerHTML = pz.length ? pz.map(function (x, i) {
       return '<div class="pz-row"><b>' + (i + 1) + '</b><input data-pn="' + i + '" value="' + esc(x.name) + '" placeholder="שם הפרס"' + (dis ? ' disabled' : '') + '>' +
         '<input type="number" data-ps="' + i + '" value="' + x.sec + '" min="5" max="120" title="כמה שניות מסתובבת ההגרלה"' + (dis ? ' disabled' : '') + '>' +
+        '<select data-po="' + i + '" title="מה קורה אחרי שזוכים בפרס הזה"' + (dis ? ' disabled' : '') + '>' + [['kid', 'רק הילד יוצא'], ['family', 'כל המשפחה יוצאת'], ['none', 'לא יוצאים']].map(function (o) { return '<option value="' + o[0] + '"' + (x.out === o[0] ? ' selected' : '') + '>אחרי זכייה: ' + o[1] + '</option>'; }).join('') + '</select>' +
         '<span class="mv"><button data-up="' + i + '"' + (dis || !i ? ' disabled' : '') + '>▲</button><button data-dn="' + i + '"' + (dis || i === pz.length - 1 ? ' disabled' : '') + '>▼</button><button data-rm="' + i + '"' + (dis ? ' disabled' : '') + '>✕</button></span></div>';
-    }).join('') + '<p class="hint">השדה הקטן = כמה שניות מסתובבת כל הגרלה.</p>' : '<p class="hint">עוד אין פרסים — הוסיפו לפי הסדר שבו יוגרלו.</p>';
+    }).join('') + '<p class="hint">המספר = כמה שניות מסתובבת ההגרלה. "אחרי זכייה" = האם הזוכה (או כל משפחתו) ממשיך להשתתף בפרסים הבאים.</p>' : '<p class="hint">עוד אין פרסים — הוסיפו לפי הסדר שבו יוגרלו.</p>';
     pzLen();
   }
   function pzLen() {
     var hold = (DW && DW.hold) || 10, tot = pz.reduce(function (s, x) { return s + (Number(x.sec) || 20) + hold; }, 0) + ((DW && DW.lead) || 30);
     $('dw-len').textContent = pz.length ? '⏱ כל ההגרלה תימשך כ-' + Math.floor(tot / 60) + ' דקות ו-' + (tot % 60) + ' שניות (כולל 30 שניות ספירה לאחור ו-' + hold + ' שניות הצגת כל זוכה).' : '';
   }
-  $('dw-pz').oninput = function (e) {
+  $('dw-pz').onchange = $('dw-pz').oninput = function (e) {
     var t = e.target;
     if (t.dataset.pn != null) pz[+t.dataset.pn].name = t.value;
+    if (t.dataset.po != null) pz[+t.dataset.po].out = t.value;
     if (t.dataset.ps != null) { pz[+t.dataset.ps].sec = Number(t.value) || 20; pzLen(); }
   };
   $('dw-pz').onclick = function (e) {
@@ -246,12 +249,12 @@
     else if (b.dataset.rm != null) pz.splice(+b.dataset.rm, 1);
     renderPz();
   };
-  $('dw-add').onclick = function () { pz.push({ name: '', sec: 20 }); renderPz(); var ins = $('dw-pz').querySelectorAll('[data-pn]'); ins[ins.length - 1].focus(); };
+  $('dw-add').onclick = function () { pz.push({ name: '', sec: 20, out: 'kid' }); renderPz(); var ins = $('dw-pz').querySelectorAll('[data-pn]'); ins[ins.length - 1].focus(); };
   function dwSave(extra, btn, msg) {
     if (btn) btn.disabled = true;
     return HG.api('hDrawSetup', extra).then(function (r) { dwSet(r); toast(msg || 'נשמר ✓'); }).catch(function (e) { toast(e.message, true); }).then(function () { if (btn && !(DW && DW.started && btn.id === 'dw-save')) btn.disabled = false; });
   }
-  $('dw-save').onclick = function () { dwSave({ prizes: pz.filter(function (x) { return x.name.trim(); }), onePerFamily: $('dw-fam').checked }, this, 'רשימת הפרסים נשמרה ✓'); };
+  $('dw-save').onclick = function () { dwSave({ prizes: pz.filter(function (x) { return x.name.trim(); }) }, this, 'רשימת הפרסים נשמרה ✓'); };
   $('dw-at-save').onclick = function () { var v = $('dw-at').value; if (!v) return toast('בחרו תאריך ושעה', true); dwSave({ drawAt: new Date(v).toISOString() }, this, 'שעת ההגרלה עודכנה ✓'); };
   $('dw-msg-save').onclick = function () { dwSave({ waitMsg: $('dw-msg').value }, this, 'ההודעה עודכנה ✓ (תופיע באתר תוך כחצי דקה)'); };
   $('dw-reg-save').onclick = function () { dwSave({ regMode: $('dw-reg').value }, this); };
