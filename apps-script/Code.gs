@@ -92,6 +92,8 @@ function doPost(e) {
       case 'hDrawSetup': requireAdmin_(body); return json_(hDrawSetup_(body));
       case 'hDrawStart': requireAdmin_(body); return json_(hDrawStart_(body));
       case 'hDrawPreview': requireAdmin_(body); return json_(hDrawPreview_());
+      case 'hDrawGo': requireAdmin_(body); return json_(hDrawGo_());
+      case 'hDrawRedraw': requireAdmin_(body); return json_(hDrawRedraw_(body));
       case 'hDrawReset': requireAdmin_(body); return json_(hDrawReset_(body));
       case 'hDrawSms': requireAdmin_(body); return json_(hDrawSms_(body));
       case 'ticketEdit': return json_(ticketEdit_(body));
@@ -1648,7 +1650,8 @@ function hDrawSetup_(body) {
 function hRnd_() { return parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) / 281474976710656; }
 
 /** מגריל את כל הפרסים לפי כרטיסי הילדים. מחזיר { items, pool, entrants, tickets } */
-function hDrawRun_(c) {
+/** כל הילדים שיש להם כרטיסים + שם ההורה (משפחה = טלפון). */
+function hDrawKids_() {
   var fam = {};
   rows_(HS.FAM).forEach(function (r) { fam[String(r[0]).replace(/^'/, '')] = String(r[1]).replace(/^'/, ''); });
   var reps = {};
@@ -1657,17 +1660,31 @@ function hDrawRun_(c) {
   rows_(HS.KIDS).forEach(function (r) {
     var k = { id: String(r[0]), phone: String(r[1]).replace(/^'/, ''), name: String(r[2]).replace(/^'/, ''), status: String(r[3]) };
     k.reports = reps[k.id] || {}; k.tickets = hKidTickets_(k); delete k.reports;
+    k.parent = fam[k.phone] || '';
     if (k.tickets > 0) kids.push(k);
   });
+  return kids;
+}
+/** בחירה משוקללת: כל כרטיס = סיכוי אחד. */
+function hPick_(kids) {
+  var tot = kids.reduce(function (s, k) { return s + k.tickets; }, 0);
+  if (!tot) return null;
+  var x = hRnd_() * tot;
+  for (var j = 0; j < kids.length; j++) { x -= kids[j].tickets; if (x < 0) return kids[j]; }
+  return kids[kids.length - 1];
+}
+function hWin_(k) { return k ? { id: k.id, kid: k.name, parent: k.parent, phone: k.phone, t: k.tickets } : null; }
+
+/** מגריל את כל הפרסים לפי כרטיסי הילדים. מחזיר { items, pool, entrants, tickets } */
+function hDrawRun_(c) {
+  var kids = hDrawKids_();
   var tickets = kids.reduce(function (s, k) { return s + k.tickets; }, 0), entrants = kids.length;
   var pool = kids.map(function (k) { return k.name; });
   var items = c.prizes.map(function (p, i) {
-    var it = { n: i + 1, name: p.name, sec: p.sec, w: null };
-    var tot = kids.reduce(function (s, k) { return s + k.tickets; }, 0);
-    if (!tot) return it;
-    var x = hRnd_() * tot, win = kids[kids.length - 1];
-    for (var j = 0; j < kids.length; j++) { x -= kids[j].tickets; if (x < 0) { win = kids[j]; break; } }
-    it.w = { kid: win.name, parent: fam[win.phone] || '', phone: win.phone, t: win.tickets };
+    var it = { n: i + 1, name: p.name, sec: p.sec, out: p.out || 'kid', w: null };
+    var win = hPick_(kids);
+    if (!win) return it;
+    it.w = hWin_(win);
     if (p.out === 'family') kids = kids.filter(function (k) { return k.phone !== win.phone; });   // כל המשפחה יוצאת
     else if (p.out !== 'none') kids = kids.filter(function (k) { return k.id !== win.id; });     // רק הילד יוצא (ברירת מחדל)
     return it;
@@ -1692,7 +1709,8 @@ function hDrawPub_(st, c) {
 function hDraw_() {
   var cache = CacheService.getScriptCache(), c = cache.get('h_draw'), r;
   if (c) { r = JSON.parse(c); r.now = Date.now(); return r; }
-  r = hDrawPub_(hDrawState_(), hDrawCfg_());
+  var st = hDrawState_();
+  r = hDrawPub_(st && !st.draft ? st : null, hDrawCfg_());   // טיוטה — הציבור לא רואה כלום
   try { cache.put('h_draw', JSON.stringify(r), 20); } catch (e) {}
   return r;
 }
@@ -1714,16 +1732,65 @@ function hDrawStart_(body) {
     PropertiesService.getScriptProperties().setProperty('HANUKKAH_LOCKED', '1'); // סוגר דיווחים
     var run = hDrawRun_(c);
     if (!run.tickets) throw userError_('אין כרטיסים בהגרלה.');
-    var st = { startAt: Date.now() + HD.LEAD_SEC * 1000, items: run.items, pool: run.pool, entrants: run.entrants, tickets: run.tickets, at: Date.now() };
-    var json = JSON.stringify(st);
-    while (json.length > 8500 && st.pool.length > 20) { st.pool = st.pool.slice(0, Math.floor(st.pool.length * .8)); json = JSON.stringify(st); }
-    PropertiesService.getScriptProperties().setProperty('HANUKKAH_DRAW', json);
-    var sh = sheet_(HS.WIN), now = new Date();
-    st.items.forEach(function (it) {
-      sh.appendRow([it.n, safeCell_(it.name), it.w ? safeCell_(it.w.kid) : '—', it.w ? safeCell_(it.w.parent) : '', it.w ? "'" + it.w.phone : '', it.w ? it.w.t : '', now, '']);
-    });
-    log_('hanukkah_draw', run.entrants + ' kids, ' + run.tickets + ' tickets, ' + st.items.length + ' prizes');
+    var st = { startAt: null, draft: true, items: run.items, pool: run.pool, entrants: run.entrants, tickets: run.tickets, at: Date.now() };
+    hDrawSave_(st);
+    log_('hanukkah_draw', run.entrants + ' kids, ' + run.tickets + ' tickets, ' + st.items.length + ' prizes' + (body.draft ? ' (draft)' : ''));
+    if (!body.draft) hDrawBroadcast_(st);
     CacheService.getScriptCache().remove('h_draw'); CacheService.getScriptCache().remove('h_stats');
+  } finally { lock.releaseLock(); }
+  return hDrawAdmin_();
+}
+
+function hDrawSave_(st) {
+  var json = JSON.stringify(st);
+  while (json.length > 8500 && st.pool.length > 20) { st.pool = st.pool.slice(0, Math.floor(st.pool.length * .8)); json = JSON.stringify(st); }
+  PropertiesService.getScriptProperties().setProperty('HANUKKAH_DRAW', json);
+  CacheService.getScriptCache().remove('h_draw');
+}
+/** מתחיל לשדר: עוד 30 שניות כולם רואים. רק עכשיו הזוכים נרשמים בגיליון. */
+function hDrawBroadcast_(st) {
+  st.draft = false; st.startAt = Date.now() + HD.LEAD_SEC * 1000;
+  hDrawSave_(st);
+  var sh = sheet_(HS.WIN), now = new Date();
+  st.items.forEach(function (it) {
+    sh.appendRow([it.n, safeCell_(it.name), it.w ? safeCell_(it.w.kid) : '—', it.w ? safeCell_(it.w.parent) : '', it.w ? "'" + it.w.phone : '', it.w ? it.w.t : '', now, '']);
+  });
+  log_('hanukkah_draw_go', 'broadcast');
+}
+/** אישור הטיוטה — מתחילים לשדר. */
+function hDrawGo_() {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var st = hDrawState_();
+    if (!st) throw userError_('עוד לא הוגרל.');
+    if (!st.draft) throw userError_('ההגרלה כבר משודרת.');
+    hDrawBroadcast_(st);
+  } finally { lock.releaseLock(); }
+  return hDrawAdmin_();
+}
+/** הגרלה מחדש של פרס אחד בטיוטה. הזוכה הקודם בפרס הזה לא משתתף, ונשמרים הכללים מול שאר הפרסים:
+ *  פרס קודם עם "רק הילד/כל המשפחה יוצאת" — מוציא את הזוכה שלו; והכלל של הפרס הזה — מול הזוכים בפרסים שאחריו. */
+function hDrawRedraw_(body) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var st = hDrawState_();
+    if (!st || !st.draft) throw userError_('אפשר להגריל מחדש רק לפני האישור והשידור.');
+    var i = Number(body.n) - 1, it = st.items[i];
+    if (!it) throw userError_('פרס לא נמצא.');
+    var old = it.w, kids = hDrawKids_().filter(function (k) {
+      if (old && k.id === old.id) return false;
+      for (var j = 0; j < st.items.length; j++) {
+        if (j === i || !st.items[j].w) continue;
+        var w = st.items[j].w, rule = j < i ? st.items[j].out : it.out;
+        if (rule === 'family' && k.phone === w.phone) return false;
+        if (rule !== 'none' && rule !== 'family' && k.id === w.id) return false;
+      }
+      return true;
+    });
+    it.w = hWin_(hPick_(kids));
+    it.redraws = (it.redraws || 0) + 1;
+    hDrawSave_(st);
+    log_('hanukkah_redraw', it.n + ' ' + it.name + ': ' + (old ? old.kid : '—') + ' -> ' + (it.w ? it.w.kid : '—'));
   } finally { lock.releaseLock(); }
   return hDrawAdmin_();
 }
@@ -1734,7 +1801,7 @@ function hDrawReset_(body) {
   var st = hDrawState_();
   PropertiesService.getScriptProperties().deleteProperty('HANUKKAH_DRAW');
   PropertiesService.getScriptProperties().deleteProperty('HANUKKAH_DRAW_SMS');
-  if (st) { var sh = sheet_(HS.WIN); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, HEADERS[HS.WIN].length).setBackground('#eeeeee').setFontLine('line-through'); sh.appendRow(['— אופס —', '', '', '', '', '', new Date(), '']); }
+  if (st && !st.draft) { var sh = sheet_(HS.WIN); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, HEADERS[HS.WIN].length).setBackground('#eeeeee').setFontLine('line-through'); sh.appendRow(['— אופס —', '', '', '', '', '', new Date(), '']); }
   log_('hanukkah_draw_reset', st ? 'reset' : 'nothing');
   CacheService.getScriptCache().remove('h_draw');
   return hDrawAdmin_();
@@ -1748,14 +1815,15 @@ function hDrawAdmin_() {
   var c = hDrawCfg_(), st = hDrawState_(), sent = {};
   try { sent = JSON.parse(prop_('HANUKKAH_DRAW_SMS') || '{}'); } catch (e) {}
   return { ok: true, now: Date.now(), drawAt: hDrawAt_(), cfg: c, hold: HD.HOLD_SEC, lead: HD.LEAD_SEC, regMode: hRegMode_(), closed: hClosed_(),
-    started: !!st, startAt: st ? st.startAt : null, entrants: st ? st.entrants : null, tickets: st ? st.tickets : null,
-    winners: st ? st.items.map(function (it) { return { n: it.n, name: it.name, w: it.w, sms: sent[it.n] || '' }; }) : [] };
+    started: !!st, draft: !!(st && st.draft), startAt: st ? st.startAt : null, entrants: st ? st.entrants : null, tickets: st ? st.tickets : null,
+    winners: st ? st.items.map(function (it) { return { n: it.n, name: it.name, out: it.out, redraws: it.redraws || 0, w: it.w, sms: sent[it.n] || '' }; }) : [] };
 }
 
 /** שליחת SMS לכל הזוכים בבת אחת — בנוסח שהמנהל אישר. מי שכבר קיבל — מדולג. */
 function hDrawSms_(body) {
   var st = hDrawState_();
   if (!st) throw userError_('ההגרלה עוד לא התבצעה.');
+  if (st.draft) throw userError_('קודם מאשרים ומשדרים את ההגרלה.');
   var c = hDrawCfg_();
   if (body.sms) { c.sms = String(body.sms).slice(0, 500); PropertiesService.getScriptProperties().setProperty('HANUKKAH_DRAW_CFG', JSON.stringify(c)); }
   if (c.sms.indexOf('{פרס}') < 0) throw userError_('הנוסח חייב לכלול {פרס} — כדי שכל זוכה ידע מה זכה.');

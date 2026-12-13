@@ -121,14 +121,22 @@
       <p class="hint" id="dw-len"></p>
       <div class="btns"><button class="btn gold" id="dw-save">💾 שמירת רשימת הפרסים</button></div>
       <div class="strat"><b>איך מגרילים:</b> כל כרטיס = סיכוי אחד (ילד עם 20 כרטיסים — פי 2 סיכוי מילד עם 10). לכל פרס קובעים מה קורה אחרי הזכייה בו: רק הילד שזכה יוצא (ברירת מחדל), כל ילדי המשפחה יוצאים, או שאף אחד לא יוצא וממשיך להשתתף בפרסים הבאים.
-        ברגע הלחיצה על "התחלה" השרת מגריל את כל הפרסים בבת אחת ושומר, ונסגרים ההרשמה והדיווח. אחרי 30 שניות של ספירה לאחור, כל מי שבאתר רואה את ההגרלות אחת אחרי השנייה כאילו בשידור חי:
+        ברגע ההגרלה השרת מגריל את כל הפרסים בבת אחת ונסגרים ההרשמה והדיווח. אפשר להגריל קודם בלי לשדר, לבדוק, להגריל שוב פרס מסוים — ורק אחרי אישור מתחיל השידור. אחרי 30 שניות של ספירה לאחור, כל מי שבאתר רואה את ההגרלות אחת אחרי השנייה כאילו בשידור חי:
         כל הגרלה מסתובבת לפי מספר השניות שקבעתם, ואז הזוכה מוצג 10 שניות. מי שנכנס באמצע מצטרף לשידור, ומי שנכנס אחרי הסוף רואה את רשימת הזוכים וכפתור "צפייה בשידור חוזר".</div>
 
       <h3>▶ ההגרלה</h3>
       <div class="btns">
         <a class="btn light" href="index.html#draw-demo" target="_blank" rel="noopener">🎬 הדמיה של המסך (לא אמיתי)</a>
         <a class="btn light" href="index.html#draw" target="_blank" rel="noopener">👀 המסך הציבורי</a>
-        <button class="btn green" id="dw-start">▶ התחלת ההגרלה עכשיו</button>
+        <button class="btn" id="dw-draft">🎲 הגרלה בלי לשדר (לבדיקה)</button>
+        <button class="btn green" id="dw-start">▶ הגרלה ושידור מיד</button>
+      </div>
+      <p class="hint">"הגרלה בלי לשדר" — רק אתה רואה את התוצאות כאן. אפשר להגריל מחדש פרס מסוים, ורק כשתאשר — השידור מתחיל לכולם.</p>
+      <div id="dw-draftbox" hidden>
+        <h3>🟡 טיוטה — עדיין לא משודר</h3>
+        <div style="overflow-x:auto"><table class="wt"><thead><tr><th>#</th><th>פרס</th><th>זוכה</th><th>הורה</th><th>טלפון</th><th>כרטיסים</th><th></th></tr></thead><tbody id="dw-dwins"></tbody></table></div>
+        <div class="btns"><button class="btn green" id="dw-go">✅ אישור — להתחיל לשדר לכולם</button></div>
+        <p class="hint">"הגרל שוב" — הזוכה הנוכחי בפרס הזה לא ישתתף, והכללים מול שאר הפרסים נשמרים. אחרי האישור כבר אי אפשר לשנות.</p>
       </div>
 
       <div id="dw-after" hidden>
@@ -143,6 +151,8 @@
         <details style="margin-top:14px"><summary class="hint">איפוס ההגרלה (רק אם חייבים להגריל מחדש)</summary>
           <div class="row2"><input id="dw-reset-t" placeholder='כתבו "איפוס"'><button class="btn red" id="dw-reset">איפוס</button></div></details>
       </div>
+      <details id="dw-dreset" hidden style="margin-top:10px"><summary class="hint">ביטול הטיוטה כולה (להגריל הכל מחדש)</summary>
+        <div class="row2"><input id="dw-dreset-t" placeholder='כתבו "איפוס"'><button class="btn red" id="dw-dreset-b">ביטול הטיוטה</button></div></details>
     </section>
     <section class="card">
       <h2>🕯️ הגרלת חנוכה — ניהול</h2>
@@ -211,15 +221,18 @@
   function dwLoad() { HG.api('hDrawAdmin').then(dwSet).catch(function (e) { $('dw-st').textContent = /פעולה לא מוכרת/.test(e.message) ? 'השרת עוד לא עודכן לגרסה עם ההגרלה.' : e.message; }); }
   function dwSet(r) {
     DW = r; pz = r.cfg.prizes.map(function (x) { return { name: x.name, sec: x.sec, out: x.out || 'kid' }; });
-    var off = r.now - Date.now(), st = $('dw-st');
-    if (r.started) { st.className = 'st done'; st.textContent = '✅ ההגרלה בוצעה • התחילה ' + fmtT(r.startAt) + ' • ' + r.tickets + ' כרטיסים של ' + r.entrants + ' ילדים'; }
+    var off = r.now - Date.now(), st = $('dw-st'); st.style.background = '';
+    if (r.draft) { st.className = 'st'; st.style.background = '#fff3cd'; st.textContent = '🟡 הוגרל בטיוטה — הציבור עוד לא רואה כלום. בדקו את הזוכים למטה ואשרו כדי להתחיל לשדר.'; }
+    else if (r.started) { st.style.background = ''; st.className = 'st done'; st.textContent = '✅ ההגרלה בוצעה • התחילה ' + fmtT(r.startAt) + ' • ' + r.tickets + ' כרטיסים של ' + r.entrants + ' ילדים'; }
     else if (Date.now() + off >= new Date(r.drawAt).getTime()) { st.className = 'st go'; st.textContent = '🟢 עברה שעת ההגרלה — באתר כתוב "' + (r.cfg.waitMsg || 'ההגרלה תתחיל בדקות הקרובות!') + '". אפשר ללחוץ "התחלה".'; }
     else { st.className = 'st'; st.textContent = '⏳ ההגרלה: ' + fmtT(new Date(r.drawAt).getTime()) + ' • ' + pz.length + ' פרסים ברשימה'; }
     $('dw-at').value = localDT(r.drawAt); $('dw-msg').value = r.cfg.waitMsg || ''; $('dw-reg').value = r.regMode;
     $('dw-reg-st').textContent = r.closed ? '🔒 כרגע ההרשמה והדיווח סגורים.' : '🔓 כרגע אפשר להירשם ולדווח.';
     $('dw-sms').value = r.cfg.sms;
-    ['dw-add', 'dw-save', 'dw-start'].forEach(function (id) { $(id).disabled = r.started; });
-    $('dw-start').textContent = r.started ? '✅ ההגרלה בוצעה' : '▶ התחלת ההגרלה עכשיו';
+    ['dw-add', 'dw-save', 'dw-start', 'dw-draft'].forEach(function (id) { $(id).disabled = r.started; });
+    $('dw-start').textContent = r.draft ? '(יש טיוטה — אשרו אותה למטה)' : r.started ? '✅ ההגרלה בוצעה' : '▶ הגרלה ושידור מיד';
+    $('dw-draft').style.display = r.started ? 'none' : ''; $('dw-draft').disabled = false; $('dw-draft').textContent = '🎲 הגרלה בלי לשדר (לבדיקה)'; $('dw-draftbox').hidden = !r.draft; $('dw-dreset').hidden = !r.draft;
+    renderDraft();
     renderPz(); renderWins();
   }
   function renderPz() {
@@ -258,19 +271,47 @@
   $('dw-at-save').onclick = function () { var v = $('dw-at').value; if (!v) return toast('בחרו תאריך ושעה', true); dwSave({ drawAt: new Date(v).toISOString() }, this, 'שעת ההגרלה עודכנה ✓'); };
   $('dw-msg-save').onclick = function () { dwSave({ waitMsg: $('dw-msg').value }, this, 'ההודעה עודכנה ✓ (תופיע באתר תוך כחצי דקה)'); };
   $('dw-reg-save').onclick = function () { dwSave({ regMode: $('dw-reg').value }, this); };
-  $('dw-start').onclick = function () {
-    var b = this, early = Date.now() + (DW.now - Date.now()) < new Date(DW.drawAt).getTime();
+  $('dw-draft').onclick = function () { startDraw(this, true); };
+  $('dw-start').onclick = function () { startDraw(this, false); };
+  function startDraw(b, draft) {
+    var early = Date.now() + (DW.now - Date.now()) < new Date(DW.drawAt).getTime();
     if (!pz.length) return toast('אין פרסים ברשימה', true);
-    arm(b, early ? '⚠️ עוד לא הגיעה השעה — ללחוץ שוב כדי להתחיל בכל זאת' : '⚠️ לחצו שוב לאישור — ההגרלה תתחיל לכולם!', function () {
+    var lbl = b.textContent;
+    arm(b, (early ? '⚠️ עוד לא הגיעה השעה — ' : '⚠️ ') + (draft ? 'לחצו שוב להגרלה (בלי שידור). ההרשמה תיסגר' : 'לחצו שוב — ההגרלה תתחיל לכולם!'), function () {
       b.disabled = true; b.textContent = 'מגריל…';
-      HG.api('hDrawStart', { early: early }).then(function (r) { dwSet(r); toast('🎉 ההגרלה התחילה! בעוד 30 שניות כולם יראו אותה באתר'); load(); })
-        .catch(function (e) { toast(e.message, true); b.disabled = false; b.textContent = '▶ התחלת ההגרלה עכשיו'; });
+      HG.api('hDrawStart', { early: early, draft: draft }).then(function (r) { dwSet(r); toast(draft ? '🎲 הוגרל! בדקו את התוצאות ואשרו' : '🎉 ההגרלה התחילה! בעוד 30 שניות כולם יראו אותה באתר'); load(); })
+        .catch(function (e) { toast(e.message, true); b.disabled = false; b.textContent = lbl; });
+    });
+  }
+  var OUTL = { kid: 'רק הילד יוצא', family: 'כל המשפחה יוצאת', none: 'לא יוצאים' };
+  function renderDraft() {
+    if (!DW || !DW.draft) { $('dw-dwins').innerHTML = ''; return; }
+    $('dw-dwins').innerHTML = DW.winners.map(function (x) {
+      return '<tr><td>' + x.n + '</td><td><b>' + esc(x.name) + '</b><div class="hint">' + (OUTL[x.out] || '') + '</div></td><td>' + (x.w ? '<b>' + esc(x.w.kid) + '</b>' : '— אין זוכה') + (x.redraws ? ' <span class="hint">(הוגרל שוב ×' + x.redraws + ')</span>' : '') + '</td>' +
+        '<td>' + (x.w ? esc(x.w.parent) : '') + '</td><td>' + (x.w ? esc(x.w.phone) : '') + '</td><td>' + (x.w ? x.w.t : '') + '</td>' +
+        '<td><button class="btn light" style="padding:6px 10px;font-size:14px" id="rd' + x.n + '" data-rd="' + x.n + '">🔁 הגרל שוב</button></td></tr>';
+    }).join('');
+  }
+  $('dw-dwins').onclick = function (e) {
+    var b = e.target.closest('[data-rd]'); if (!b) return;
+    arm(b, '⚠️ לחצו שוב להגרלה מחדש', function () {
+      b.disabled = true; b.textContent = 'מגריל…';
+      HG.api('hDrawRedraw', { n: Number(b.dataset.rd) }).then(function (r) { dwSet(r); toast('הוגרל מחדש ✓'); }).catch(function (er) { toast(er.message, true); renderDraft(); });
     });
   };
+  $('dw-go').onclick = function () {
+    var b = this;
+    arm(b, '⚠️ לחצו שוב — השידור יתחיל לכולם ואי אפשר לשנות!', function () {
+      b.disabled = true; b.textContent = 'מתחיל…';
+      HG.api('hDrawGo').then(function (r) { dwSet(r); toast('🎉 השידור התחיל! בעוד 30 שניות כולם יראו את ההגרלה'); })
+        .catch(function (e) { toast(e.message, true); }).then(function () { b.disabled = false; b.textContent = '✅ אישור — להתחיל לשדר לכולם'; });
+    });
+  };
+  $('dw-dreset-b').onclick = function () { HG.api('hDrawReset', { confirm: $('dw-dreset-t').value.trim() }).then(function (r) { dwSet(r); toast('הטיוטה בוטלה — אפשר להגריל שוב'); $('dw-dreset-t').value = ''; }).catch(function (e) { toast(e.message, true); }); };
   function smsText(w) { return $('dw-sms').value.replace(/\{ילד\}/g, w.w.kid).replace(/\{הורה\}/g, w.w.parent).replace(/\{פרס\}/g, w.name).replace(/\{מספר\}/g, w.n); }
   function renderWins() {
     var ws = (DW && DW.winners) || [];
-    $('dw-after').hidden = !DW || !DW.started;
+    $('dw-after').hidden = !DW || !DW.started || DW.draft;
     $('dw-wins').innerHTML = ws.map(function (x) {
       return '<tr><td>' + x.n + '</td><td><b>' + esc(x.name) + '</b></td><td>' + (x.w ? '<b>' + esc(x.w.kid) + '</b>' : '—') + '</td><td>' + (x.w ? esc(x.w.parent) : '') + '</td>' +
         '<td>' + (x.w ? '<a href="tel:' + esc(x.w.phone) + '">' + esc(x.w.phone) + '</a>' : '') + '</td><td>' + (x.w ? x.w.t : '') + '</td><td class="' + (x.sms ? 'ok' : '') + '">' + (x.sms ? '✓ ' + esc(x.sms) : '—') + '</td></tr>';
