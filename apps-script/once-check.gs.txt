@@ -1,0 +1,7 @@
+
+function zzCheckHanukkahRules() {
+  var c = hDrawCfg_(), st = hDrawState_();
+  Logger.log('CFG: ' + c.prizes.map(function (p, i) { return (i + 1) + ':' + p.out; }).join(' '));
+  Logger.log('DRAW: ' + (st ? st.items.map(function (it) { return it.n + ':' + it.out; }).join(' ') : 'none'));
+  Logger.log('auto=' + c.auto + ' onePerFamily=' + c.onePerFamily);
+}
