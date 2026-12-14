@@ -1634,6 +1634,7 @@ function hDrawSetup_(body) {
   delete c.onePerFamily;
   if (body.sms != null) c.sms = String(body.sms).slice(0, 500);
   if (body.waitMsg != null) c.waitMsg = clean_(body.waitMsg, 120);
+  if (body.pickup != null) c.pickup = clean_(body.pickup, 200);
   var P = PropertiesService.getScriptProperties();
   if (body.regMode != null) { if (['auto', 'open', 'closed'].indexOf(body.regMode) < 0) throw userError_('מצב הרשמה לא תקין.'); P.setProperty('HANUKKAH_REG', body.regMode); }
   if (body.drawAt) {
@@ -1701,7 +1702,7 @@ function hDrawPub_(st, c) {
     if (it.w) o.w = Utilities.base64Encode(JSON.stringify({ kid: it.w.kid, parent: it.w.parent, tail: String(it.w.phone).slice(-3), t: it.w.t }), Utilities.Charset.UTF_8).split('').reverse().join('');
     return o;
   });
-  return { ok: true, now: Date.now(), drawAt: hDrawAt_(), hold: HD.HOLD_SEC, items: items, waitMsg: c.waitMsg || '',
+  return { ok: true, now: Date.now(), drawAt: hDrawAt_(), hold: HD.HOLD_SEC, items: items, waitMsg: c.waitMsg || '', pickup: c.pickup || '',
     started: !!st, startAt: st ? st.startAt : null, pool: st ? st.pool : [], entrants: st ? st.entrants : null, tickets: st ? st.tickets : null };
 }
 

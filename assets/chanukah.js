@@ -554,7 +554,7 @@
     $('dr-stage').innerHTML = '<div class="ds-end">🎉 ההגרלה הסתיימה!</div><div class="ds-end2">מזל טוב לכל הזוכים • תודה לכל המשתתפים</div>' +
       '<div class="ds-btns"><button type="button" class="btn gold" id="ds-replay">▶ צפייה בשידור חוזר</button></div>';
     $('dr-res').hidden = false;
-    $('dr-res').innerHTML = '<h3>🏆 רשימת הזוכים</h3>' + drTable(DR.items) + (DR.tickets ? '<p class="dr-stat">הוגרל מתוך ' + Number(DR.tickets).toLocaleString('he-IL') + ' כרטיסים של ' + Number(DR.entrants).toLocaleString('he-IL') + ' ילדים</p>' : '');
+    $('dr-res').innerHTML = '<h3>🏆 רשימת הזוכים</h3>' + drTable(DR.items) + (DR.pickup ? '<p class="dr-pick">📍 ' + esc(DR.pickup) + '</p>' : '') + (DR.tickets ? '<p class="dr-stat">הוגרל מתוך ' + Number(DR.tickets).toLocaleString('he-IL') + ' כרטיסים של ' + Number(DR.entrants).toLocaleString('he-IL') + ' ילדים</p>' : '');
     $('ds-replay').onclick = function () { replayAt = vnow() + 4000; revealed = {}; drLast = ''; drRender(); $('droom').scrollTop = 0; };
   }
   function drRender() {

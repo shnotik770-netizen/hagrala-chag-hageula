@@ -360,3 +360,4 @@ body.dr-open { overflow: hidden; }
 .dr-tk .row { flex-wrap: nowrap; }
 .dr-tk img { height: 64px; width: 88px; }
 .dr-x { z-index: 6; }
+.dr-pick { margin: 10px 0 0; text-align: center; font-weight: 800; color: #0f1f4d; background: #fff3cd; border-radius: 12px; padding: 8px 10px; }

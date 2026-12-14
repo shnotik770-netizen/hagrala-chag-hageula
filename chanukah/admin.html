@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>ניהול • הגרלת חנוכה</title>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Suez+One&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/chanukah.css?v=draw1">
+<link rel="stylesheet" href="../assets/chanukah.css?v=draw2">
 <style>
   body { background: #f6edd6; }
   main { max-width: 1100px; margin: 0 auto; }
@@ -107,6 +107,7 @@
       <h3>⏰ שעת ההגרלה והודעת ההמתנה</h3>
       <div class="row2"><div><label for="dw-at">שעת ההגרלה (אפשר לדחות)</label><input type="datetime-local" id="dw-at"></div><button class="btn light" id="dw-at-save">עדכון שעה</button></div>
       <div class="row2"><div><label for="dw-msg">ההודעה שרואים אחרי השעה, עד שלוחצים "התחלה"</label><input id="dw-msg" maxlength="120" placeholder="ההגרלה תתחיל בדקות הקרובות!"></div><button class="btn light" id="dw-msg-save">שמירת הודעה</button></div>
+      <div class="row2"><div><label for="dw-pick">איסוף הפרסים (מופיע מתחת לרשימת הזוכים באתר)</label><input id="dw-pick" maxlength="200"></div><button class="btn light" id="dw-pick-save">שמירה</button></div>
       <p class="hint">למשל: "ההגרלה נדחתה ל-20:30 — הישארו איתנו!". אם משנים את השעה, השעון באתר יספור לשעה החדשה.</p>
 
       <h3>📝 הרשמה ודיווח</h3>
@@ -226,7 +227,7 @@
     else if (r.started) { st.style.background = ''; st.className = 'st done'; st.textContent = '✅ ההגרלה בוצעה • התחילה ' + fmtT(r.startAt) + ' • ' + r.tickets + ' כרטיסים של ' + r.entrants + ' ילדים'; }
     else if (Date.now() + off >= new Date(r.drawAt).getTime()) { st.className = 'st go'; st.textContent = '🟢 עברה שעת ההגרלה — באתר כתוב "' + (r.cfg.waitMsg || 'ההגרלה תתחיל בדקות הקרובות!') + '". אפשר ללחוץ "התחלה".'; }
     else { st.className = 'st'; st.textContent = '⏳ ההגרלה: ' + fmtT(new Date(r.drawAt).getTime()) + ' • ' + pz.length + ' פרסים ברשימה'; }
-    $('dw-at').value = localDT(r.drawAt); $('dw-msg').value = r.cfg.waitMsg || ''; $('dw-reg').value = r.regMode;
+    $('dw-at').value = localDT(r.drawAt); $('dw-msg').value = r.cfg.waitMsg || ''; $('dw-pick').value = r.cfg.pickup || ''; $('dw-reg').value = r.regMode;
     $('dw-reg-st').textContent = r.closed ? '🔒 כרגע ההרשמה והדיווח סגורים.' : '🔓 כרגע אפשר להירשם ולדווח.';
     $('dw-sms').value = r.cfg.sms;
     ['dw-add', 'dw-save', 'dw-start', 'dw-draft'].forEach(function (id) { $(id).disabled = r.started; });
@@ -270,6 +271,7 @@
   $('dw-save').onclick = function () { dwSave({ prizes: pz.filter(function (x) { return x.name.trim(); }) }, this, 'רשימת הפרסים נשמרה ✓'); };
   $('dw-at-save').onclick = function () { var v = $('dw-at').value; if (!v) return toast('בחרו תאריך ושעה', true); dwSave({ drawAt: new Date(v).toISOString() }, this, 'שעת ההגרלה עודכנה ✓'); };
   $('dw-msg-save').onclick = function () { dwSave({ waitMsg: $('dw-msg').value }, this, 'ההודעה עודכנה ✓ (תופיע באתר תוך כחצי דקה)'); };
+  $('dw-pick-save').onclick = function () { dwSave({ pickup: $('dw-pick').value }, this, 'נשמר ✓'); };
   $('dw-reg-save').onclick = function () { dwSave({ regMode: $('dw-reg').value }, this); };
   $('dw-draft').onclick = function () { startDraw(this, true); };
   $('dw-start').onclick = function () { startDraw(this, false); };
