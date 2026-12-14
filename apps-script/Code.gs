@@ -1297,7 +1297,7 @@ function hClosed_() {
   var m = hRegMode_();
   if (m === 'open') return false;
   if (m === 'closed') return true;
-  return Date.now() >= new Date(hDrawAt_()).getTime();
+  return Date.now() >= new Date(hDrawAt_()).getTime() + 30000;   // 30 שניות חסד למי שבאמצע דיווח
 }
 
 /* ---- כניסה: קוד SMS + טוקן חתום (בלי לשמור סשנים) ---- */
@@ -1614,7 +1614,7 @@ function hApprove_(body) {
  * ===================================================================== */
 HS.WIN = 'חנוכה זוכים';
 HEADERS[HS.WIN] = ['מס\' הגרלה', 'פרס', 'שם הילד/ה', 'שם ההורה', 'טלפון', 'כרטיסי הילד', 'הוגרל ב', 'SMS נשלח'];
-var HD = { LEAD_SEC: 30, HOLD_SEC: 10, DEF_SEC: 20 };
+var HD = { LEAD_SEC: 30, HOLD_SEC: 10, DEF_SEC: 20, GRACE_SEC: 30 };  // GRACE: עוד 30 שניות לדיווח אחרי שעת ההגרלה
 
 function hDrawCfg_() {
   var c; try { c = JSON.parse(prop_('HANUKKAH_DRAW_CFG') || '{}'); } catch (e) { c = {}; }
@@ -1635,6 +1635,7 @@ function hDrawSetup_(body) {
   if (body.sms != null) c.sms = String(body.sms).slice(0, 500);
   if (body.waitMsg != null) c.waitMsg = clean_(body.waitMsg, 120);
   if (body.pickup != null) c.pickup = clean_(body.pickup, 200);
+  if (body.auto != null) c.auto = !!body.auto;
   var P = PropertiesService.getScriptProperties();
   if (body.regMode != null) { if (['auto', 'open', 'closed'].indexOf(body.regMode) < 0) throw userError_('מצב הרשמה לא תקין.'); P.setProperty('HANUKKAH_REG', body.regMode); }
   if (body.drawAt) {
@@ -1709,9 +1710,14 @@ function hDrawPub_(st, c) {
 /** ציבורי — כל הדפדפנים. מטמון קצר כדי לעמוד בעומס. */
 function hDraw_() {
   var cache = CacheService.getScriptCache(), c = cache.get('h_draw'), r;
-  if (c) { r = JSON.parse(c); r.now = Date.now(); return r; }
-  var st = hDrawState_();
-  r = hDrawPub_(st && !st.draft ? st : null, hDrawCfg_());   // טיוטה — הציבור לא רואה כלום
+  if (c) {
+    r = JSON.parse(c);
+    if (!(r.auto && !r.started && Date.now() >= new Date(r.drawAt).getTime() + HD.GRACE_SEC * 1000)) { r.now = Date.now(); return r; }
+  }
+  var cfg = hDrawCfg_(), st = hDrawState_();
+  if (!st && hDrawAutoDue_(cfg)) { hDrawAutoStart_(); st = hDrawState_(); }
+  r = hDrawPub_(st && !st.draft ? st : null, cfg);   // טיוטה — הציבור לא רואה כלום
+  r.auto = cfg.auto !== false;
   try { cache.put('h_draw', JSON.stringify(r), 20); } catch (e) {}
   return r;
 }
@@ -1728,18 +1734,35 @@ function hDrawStart_(body) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     if (hDrawState_()) throw userError_('ההגרלה כבר התבצעה.');
-    var c = hDrawCfg_();
-    if (!c.prizes.length) throw userError_('אין פרסים ברשימה.');
-    PropertiesService.getScriptProperties().setProperty('HANUKKAH_LOCKED', '1'); // סוגר דיווחים
-    var run = hDrawRun_(c);
-    if (!run.tickets) throw userError_('אין כרטיסים בהגרלה.');
-    var st = { startAt: null, draft: true, items: run.items, pool: run.pool, entrants: run.entrants, tickets: run.tickets, at: Date.now() };
-    hDrawSave_(st);
-    log_('hanukkah_draw', run.entrants + ' kids, ' + run.tickets + ' tickets, ' + st.items.length + ' prizes' + (body.draft ? ' (draft)' : ''));
-    if (!body.draft) hDrawBroadcast_(st);
-    CacheService.getScriptCache().remove('h_draw'); CacheService.getScriptCache().remove('h_stats');
+    hDrawCreate_(!!body.draft);
   } finally { lock.releaseLock(); }
   return hDrawAdmin_();
+}
+
+/** מגריל ושומר (צריך להיות בתוך נעילה). draft=true — בלי לשדר. */
+function hDrawCreate_(draft) {
+  var c = hDrawCfg_();
+  if (!c.prizes.length) throw userError_('אין פרסים ברשימה.');
+  PropertiesService.getScriptProperties().setProperty('HANUKKAH_LOCKED', '1'); // סוגר דיווחים
+  var run = hDrawRun_(c);
+  if (!run.tickets) throw userError_('אין כרטיסים בהגרלה.');
+  var st = { startAt: null, draft: true, items: run.items, pool: run.pool, entrants: run.entrants, tickets: run.tickets, at: Date.now() };
+  hDrawSave_(st);
+  log_('hanukkah_draw', run.entrants + ' kids, ' + run.tickets + ' tickets, ' + st.items.length + ' prizes' + (draft ? ' (draft)' : ''));
+  if (!draft) hDrawBroadcast_(st);
+  CacheService.getScriptCache().remove('h_draw'); CacheService.getScriptCache().remove('h_stats');
+}
+
+/** התחלה אוטומטית: הבקשה הראשונה מהאתר אחרי שעת ההגרלה + 30 שניות מגרילה ומשדרת. */
+function hDrawAutoDue_(cfg) {
+  return cfg.auto !== false && cfg.prizes.length && Date.now() >= new Date(hDrawAt_()).getTime() + HD.GRACE_SEC * 1000;
+}
+function hDrawAutoStart_() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(8000)) return;
+  try { if (!hDrawState_()) hDrawCreate_(false); }
+  catch (e) { log_('hanukkah_auto_error', String(e && e.message || e)); }
+  finally { lock.releaseLock(); }
 }
 
 function hDrawSave_(st) {

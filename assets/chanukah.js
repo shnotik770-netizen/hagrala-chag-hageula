@@ -457,8 +457,9 @@
     clearTimeout(drPoll);
     if (DEMO) return;
     var ph = DR ? drPhase() : 'before', ms;
-    if (ph === 'waiting') ms = 12000 + Math.random() * 8000;              // ממתינים ללחיצת "התחלה"
-    else if (ph === 'before') ms = Math.max(15000, Math.min(600000, drawAt - vnow() - 5000 + Math.random() * 10000));
+    var autoAt = drawAt + 31000 + Math.random() * 4000;                    // התחלה אוטומטית: 30 שניות אחרי השעה
+    if (ph === 'waiting') ms = DR && DR.auto ? Math.max(1500, autoAt - vnow()) + (vnow() > autoAt ? 5000 + Math.random() * 4000 : 0) : 12000 + Math.random() * 8000;
+    else if (ph === 'before') ms = Math.max(DR && DR.auto && drawAt - vnow() < 60000 ? 1000 : 15000, Math.min(600000, (DR && DR.auto ? autoAt : drawAt - 5000 + Math.random() * 10000) - vnow()));
     else return;                                                         // התחילה — לא צריך עוד בקשות
     drPoll = setTimeout(function () { drLoad(drSchedulePoll); }, ms);
   }
@@ -473,7 +474,7 @@
     $('cd-bar').classList.toggle('live', ph !== 'before');
   }
   function drHM() { try { return new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(drawAt)); } catch (e) { return '20:00'; } }
-  function drWaitMsg() { return (DR && DR.waitMsg) || 'ההגרלה תתחיל בדקות הקרובות!'; }
+  function drWaitMsg() { return (DR && DR.waitMsg) || (DR && DR.auto ? 'ההגרלה מתחילה בעוד רגע!' : 'ההגרלה תתחיל בדקות הקרובות!'); }
   function f2(n) { return ('0' + n).slice(-2); }
   function drWaitView(ph) {
     var now = vnow(), left = Math.max(0, (ph === 'lead' ? drStartAt() : drawAt) - now), s = Math.ceil(left / 1000);
@@ -483,7 +484,7 @@
     var wt = '📅 יום שני ד\' טבת תשפ"ז (14.12) • ' + drHM(); if (ph === 'before' && $('dr-when').textContent !== wt) $('dr-when').textContent = wt;
     $('dr-when').hidden = ph !== 'before';
     var big, lbl, frac;
-    if (ph === 'waiting') { big = '✨'; lbl = 'בדקות הקרובות'; frac = (now / 2000) % 1; }
+    if (ph === 'waiting') { big = '✨'; lbl = DR && DR.auto ? 'בעוד רגע' : 'בדקות הקרובות'; frac = (now / 2000) % 1; }
     else if (ph === 'lead') { big = s; lbl = replayAt != null ? 'שידור חוזר בעוד' : 'מתחילים בעוד'; frac = 1 - left / ((replayAt != null ? 4 : 30) * 1000); }
     else if (d > 0) { big = d; lbl = 'עוד ' + (d === 1 ? 'יום' : 'ימים'); frac = 1 - left / Math.max(1, drawAt - DR_START); }
     else if (h > 0) { big = h; lbl = 'עוד ' + (h === 1 ? 'שעה' : 'שעות'); frac = 1 - left / 86400000; }

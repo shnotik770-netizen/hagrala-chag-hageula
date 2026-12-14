@@ -126,6 +126,8 @@
         כל הגרלה מסתובבת לפי מספר השניות שקבעתם, ואז הזוכה מוצג 10 שניות. מי שנכנס באמצע מצטרף לשידור, ומי שנכנס אחרי הסוף רואה את רשימת הזוכים וכפתור "צפייה בשידור חוזר".</div>
 
       <h3>▶ ההגרלה</h3>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:800;margin:4px 0 10px"><input type="checkbox" id="dw-auto" style="width:auto;transform:scale(1.3)"> התחלה אוטומטית בשעת ההגרלה (30 שניות אחרי השעה — שמי שבאמצע דיווח יספיק)</label>
+      <p class="hint" style="margin-top:-6px">כשמסומן: בדיוק בזמן השרת מגריל ומשדר לבד, בלי ללחוץ ובלי טיוטה. כדי לבדוק קודם ולהגריל מחדש פרסים — בטלו את הסימון ולחצו "הגרלה בלי לשדר".</p>
       <div class="btns">
         <a class="btn light" href="index.html#draw-demo" target="_blank" rel="noopener">🎬 הדמיה של המסך (לא אמיתי)</a>
         <a class="btn light" href="index.html#draw" target="_blank" rel="noopener">👀 המסך הציבורי</a>
@@ -225,9 +227,9 @@
     var off = r.now - Date.now(), st = $('dw-st'); st.style.background = '';
     if (r.draft) { st.className = 'st'; st.style.background = '#fff3cd'; st.textContent = '🟡 הוגרל בטיוטה — הציבור עוד לא רואה כלום. בדקו את הזוכים למטה ואשרו כדי להתחיל לשדר.'; }
     else if (r.started) { st.style.background = ''; st.className = 'st done'; st.textContent = '✅ ההגרלה בוצעה • התחילה ' + fmtT(r.startAt) + ' • ' + r.tickets + ' כרטיסים של ' + r.entrants + ' ילדים'; }
-    else if (Date.now() + off >= new Date(r.drawAt).getTime()) { st.className = 'st go'; st.textContent = '🟢 עברה שעת ההגרלה — באתר כתוב "' + (r.cfg.waitMsg || 'ההגרלה תתחיל בדקות הקרובות!') + '". אפשר ללחוץ "התחלה".'; }
-    else { st.className = 'st'; st.textContent = '⏳ ההגרלה: ' + fmtT(new Date(r.drawAt).getTime()) + ' • ' + pz.length + ' פרסים ברשימה'; }
-    $('dw-at').value = localDT(r.drawAt); $('dw-msg').value = r.cfg.waitMsg || ''; $('dw-pick').value = r.cfg.pickup || ''; $('dw-reg').value = r.regMode;
+    else if (Date.now() + off >= new Date(r.drawAt).getTime()) { st.className = 'st go'; st.textContent = (r.cfg.auto !== false ? '🟢 עברה שעת ההגרלה — היא תתחיל אוטומטית בבקשה הבאה מהאתר.' : '🟢 עברה שעת ההגרלה — באתר כתוב "' + (r.cfg.waitMsg || 'ההגרלה תתחיל בדקות הקרובות!') + '". אפשר ללחוץ "התחלה".'); }
+    else { st.className = 'st'; st.textContent = '⏳ ההגרלה: ' + fmtT(new Date(r.drawAt).getTime()) + ' • ' + pz.length + ' פרסים ברשימה' + (r.cfg.auto !== false ? ' • תתחיל אוטומטית (30 שניות אחרי)' : ' • התחלה ידנית'); }
+    $('dw-at').value = localDT(r.drawAt); $('dw-msg').value = r.cfg.waitMsg || ''; $('dw-pick').value = r.cfg.pickup || ''; $('dw-auto').checked = r.cfg.auto !== false; $('dw-auto').disabled = r.started; $('dw-reg').value = r.regMode;
     $('dw-reg-st').textContent = r.closed ? '🔒 כרגע ההרשמה והדיווח סגורים.' : '🔓 כרגע אפשר להירשם ולדווח.';
     $('dw-sms').value = r.cfg.sms;
     ['dw-add', 'dw-save', 'dw-start', 'dw-draft'].forEach(function (id) { $(id).disabled = r.started; });
@@ -271,6 +273,7 @@
   $('dw-save').onclick = function () { dwSave({ prizes: pz.filter(function (x) { return x.name.trim(); }) }, this, 'רשימת הפרסים נשמרה ✓'); };
   $('dw-at-save').onclick = function () { var v = $('dw-at').value; if (!v) return toast('בחרו תאריך ושעה', true); dwSave({ drawAt: new Date(v).toISOString() }, this, 'שעת ההגרלה עודכנה ✓'); };
   $('dw-msg-save').onclick = function () { dwSave({ waitMsg: $('dw-msg').value }, this, 'ההודעה עודכנה ✓ (תופיע באתר תוך כחצי דקה)'); };
+  $('dw-auto').onchange = function () { dwSave({ auto: this.checked }, null, this.checked ? 'ההגרלה תתחיל אוטומטית בזמן ✓' : 'התחלה ידנית ✓'); };
   $('dw-pick-save').onclick = function () { dwSave({ pickup: $('dw-pick').value }, this, 'נשמר ✓'); };
   $('dw-reg-save').onclick = function () { dwSave({ regMode: $('dw-reg').value }, this); };
   $('dw-draft').onclick = function () { startDraw(this, true); };
