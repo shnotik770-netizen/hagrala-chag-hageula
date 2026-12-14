@@ -502,7 +502,7 @@
   }
   function drWinHtml(w, big) {
     if (!w) return '<div class="dw-none">אין זוכה</div>';
-    return '<div class="dw-kid">' + esc(w.kid) + '</div><div class="dw-fam">' + esc(w.parent) + (w.tail ? ' • טל׳ ‎***' + esc(w.tail) : '') + '</div>' +
+    return '<div class="dw-kid">' + esc(w.kid) + '</div><div class="dw-fam">' + (w.parent ? 'שם ההורה: ' + esc(w.parent) : '') + (w.tail ? ' • טל׳ ‎***' + esc(w.tail) : '') + '</div>' +
       (big ? '<div class="dw-t">🎟 עם ' + w.t + ' כרטיסים</div>' : '');
   }
   function drConfetti() {
@@ -548,7 +548,7 @@
   }
   function drTable(items) {
     return '<ul class="dr-wl">' + items.map(function (it) { var w = drDec(it.w);
-      return '<li><span class="wn">' + it.n + '</span><span class="wp">' + esc(it.name) + '</span><span class="ww">' + (w ? '<b>' + esc(w.kid) + '</b> <small>' + esc(w.parent) + (w.tail ? ' • ‎***' + esc(w.tail) : '') + '</small>' : '—') + '</span></li>'; }).join('') + '</ul>';
+      return '<li><span class="wn">' + it.n + '</span><span class="wp">' + esc(it.name) + '</span><span class="ww">' + (w ? '<b>' + esc(w.kid) + '</b> <small>' + (w.parent ? 'שם ההורה: ' + esc(w.parent) : '') + (w.tail ? ' • ‎***' + esc(w.tail) : '') + '</small>' : '—') + '</span></li>'; }).join('') + '</ul>';
   }
   function drDoneView() {
     if (drLast === 'done') return; drLast = 'done';
