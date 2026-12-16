@@ -85,6 +85,10 @@
   .btn.arm { animation: armP .8s infinite; } @keyframes armP { 50% { filter: brightness(1.25); } }
   .strat { background: #fffdf6; border: 1px dashed #d8c18a; border-radius: 12px; padding: 8px 12px; font-size: 14px; }
   .smsprev { white-space: pre-wrap; background: #e7f5e9; border-radius: 12px; padding: 8px 12px; font-size: 14px; margin-top: 6px; }
+  .tk-bar { display: grid; gap: 8px; margin-top: 12px; }
+  .tk-f { display: flex; gap: 6px; }
+  .tk-f button { flex: 1; border: 1.5px solid #d8c18a; background: #fff; border-radius: 10px; padding: 8px 4px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; color: #0f1f4d; }
+  .tk-f button.on { background: var(--navy); color: #ffe08a; border-color: var(--navy); }
   .tk-list { display: grid; gap: 8px; margin-top: 10px; }
   .tk { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; background: #fffdf6; border: 1.5px solid #e6d3a3; border-radius: 14px; padding: 10px 12px; }
   .tk.ok { background: #e9f7ee; border-color: #9fd3b0; }
@@ -115,6 +119,8 @@
       <div class="st done" id="wt-count"></div>
       <div class="row2"><div><label for="wt-by">ניתן לממש את הפרס עד</label><input id="wt-by" maxlength="80" placeholder='יום חמישי כ"ח בטבת (7.1)'></div><button class="btn light" id="wt-by-save">שמירה</button></div>
       <p class="hint">מופיע באתר מתחת לרשימת הזוכים ובהודעת התזכורת (במקום {עד}).</p>
+      <div class="tk-bar"><input id="wt-q" type="search" placeholder="🔍 חיפוש שם ילד, הורה, טלפון או פרס">
+        <div class="tk-f" id="wt-f"><button data-f="all" class="on">הכל</button><button data-f="no">לא נאספו</button><button data-f="yes">נאספו</button></div></div>
       <div id="wt-rows" class="tk-list"></div>
       <h3>📩 תזכורת למי שעוד לא אסף</h3>
       <label for="wt-rem">נוסח אחיד. במקום הסוגריים יבוא: {ילד} {הורה} {פרס} {מספר} {עד}</label>
@@ -371,7 +377,14 @@
     $('wt-count').textContent = '✅ נאספו ' + done + ' מתוך ' + ws.length + ' פרסים' + (done < ws.length ? ' • עוד ' + (ws.length - done) + ' לא נאספו' : ' — כל הפרסים נאספו!');
     if (document.activeElement !== $('wt-by')) $('wt-by').value = DW.cfg.claimBy || '';
     if (document.activeElement !== $('wt-rem')) $('wt-rem').value = DW.cfg.remind || '';
-    $('wt-rows').innerHTML = DW.winners.map(function (x) {
+    var q = $('wt-q').value.trim().toLowerCase(), F = wtF;
+    var list = DW.winners.filter(function (x) {
+      if (F === 'yes' && !(x.w && x.taken)) return false;
+      if (F === 'no' && !(x.w && !x.taken)) return false;
+      if (!q) return true;
+      return [x.name, x.n, x.w && x.w.kid, x.w && x.w.parent, x.w && x.w.phone].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    $('wt-rows').innerHTML = (list.length ? '' : '<p class="hint" style="text-align:center">לא נמצאו זוכים</p>') + list.map(function (x) {
       if (!x.w) return '<div class="tk"><span class="n">' + x.n + '</span><div><div class="p">' + esc(x.name) + '</div>— אין זוכה</div><span></span></div>';
       return '<div class="tk' + (x.taken ? ' ok' : '') + '"><span class="n">' + x.n + '</span><div><div class="p">' + esc(x.name) + '</div><div class="k">' + esc(x.w.kid) + '</div>' +
         '<div class="f">שם ההורה: ' + esc(x.w.parent) + ' • <a href="tel:' + esc(x.w.phone) + '">' + esc(x.w.phone) + '</a>' + (x.rem ? '<br>תזכורת אחרונה: ' + esc(x.rem) : '') + '</div></div>' +
@@ -386,6 +399,14 @@
     var w = (DW.winners || []).filter(function (x) { return x.w && !x.taken; })[0];
     $('wt-remprev').textContent = w ? $('wt-rem').value.replace(/\{עד\}/g, $('wt-by').value).replace(/\{ילד\}/g, w.w.kid).replace(/\{הורה\}/g, w.w.parent).replace(/\{פרס\}/g, w.name).replace(/\{מספר\}/g, w.n) : '';
   }
+  var wtF = 'all';
+  $('wt-q').oninput = renderTaken;
+  $('wt-f').onclick = function (e) {
+    var b = e.target.closest('[data-f]'); if (!b) return;
+    wtF = b.dataset.f;
+    Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    renderTaken();
+  };
   $('wt-rem').oninput = remPrev; $('wt-by').oninput = remPrev;
   $('wt-rows').onclick = function (e) {
     var b = e.target.closest('[data-tk]'); if (!b) return;
